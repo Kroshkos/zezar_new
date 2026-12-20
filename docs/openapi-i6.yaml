@@ -1,0 +1,5814 @@
+openapi: 3.1.0
+info:
+  title: Цезарь · И6
+  version: 2.0-draft
+paths:
+  /api/v1/auth/yandex/login:
+    get:
+      summary: Login
+      operationId: login_api_v1_auth_yandex_login_get
+      parameters:
+      - name: org_id
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Org Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/yandex/callback:
+    get:
+      summary: Callback
+      operationId: callback_api_v1_auth_yandex_callback_get
+      parameters:
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+          title: State
+      - name: code
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Code
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/me:
+    get:
+      summary: Me
+      operationId: me_api_v1_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+    delete:
+      tags:
+      - И4 · Эксплуатация
+      summary: Anonymize
+      operationId: anonymize_api_v1_me_delete
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+        csrf: []
+  /api/v1/auth/sessions:
+    get:
+      summary: Sessions
+      operationId: sessions_api_v1_auth_sessions_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/auth/sessions/{id}:
+    delete:
+      summary: Revoke
+      operationId: revoke_api_v1_auth_sessions__id__delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/auth/logout:
+    post:
+      summary: Logout
+      operationId: logout_api_v1_auth_logout_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+        csrf: []
+  /api/v1/orgs:
+    get:
+      summary: Mine
+      operationId: mine_api_v1_orgs_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/orgs/switch:
+    post:
+      summary: Switch
+      operationId: switch_api_v1_orgs_switch_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Switch'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/orgs/current:
+    get:
+      summary: Current
+      operationId: current_api_v1_orgs_current_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+    patch:
+      summary: Edit
+      operationId: edit_api_v1_orgs_current_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditOrg'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/operator/orgs:
+    get:
+      summary: Companies
+      operationId: companies_api_v1_operator_orgs_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+    post:
+      summary: Create
+      operationId: create_api_v1_operator_orgs_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/New'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/operator/orgs/{id}:
+    patch:
+      summary: Rename
+      operationId: rename_api_v1_operator_orgs__id__patch
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorChange'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/operator/orgs/{id}/quotas:
+    patch:
+      summary: Quota
+      operationId: quota_api_v1_operator_orgs__id__quotas_patch
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Quotas'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/operator/accounts:
+    get:
+      summary: Accounts
+      operationId: accounts_api_v1_operator_accounts_get
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Q
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/operator/orgs/{id}/admins:
+    post:
+      summary: Admin
+      operationId: admin_api_v1_operator_orgs__id__admins_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Person'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/operator/impersonate/{id}:
+    post:
+      summary: Start
+      operationId: start_api_v1_operator_impersonate__id__post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/operator/impersonate:
+    delete:
+      summary: Stop
+      operationId: stop_api_v1_operator_impersonate_delete
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+        csrf: []
+  /api/v1/pending:
+    get:
+      summary: Pending
+      operationId: pending_api_v1_pending_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/orgs/current/members:
+    get:
+      summary: Members
+      operationId: members_api_v1_orgs_current_members_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/pending/{id}/approve:
+    post:
+      summary: Approve
+      operationId: approve_api_v1_pending__id__approve_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Role'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/pending/{id}/reject:
+    post:
+      summary: Reject
+      operationId: reject_api_v1_pending__id__reject_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/orgs/current/members/{id}:
+    patch:
+      summary: Role
+      operationId: role_api_v1_orgs_current_members__id__patch
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Role'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+    delete:
+      summary: Remove
+      operationId: remove_api_v1_orgs_current_members__id__delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/workspaces:
+    get:
+      summary: Spaces
+      operationId: spaces_api_v1_workspaces_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+    post:
+      summary: Create
+      operationId: create_api_v1_workspaces_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Space'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/workspaces/{id}:
+    get:
+      summary: Detail
+      operationId: detail_api_v1_workspaces__id__get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+    patch:
+      summary: Rename
+      operationId: rename_api_v1_workspaces__id__patch
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/workspaces/{id}/archive:
+    post:
+      summary: Archive
+      operationId: archive_api_v1_workspaces__id__archive_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/workspaces/{id}/restore:
+    post:
+      summary: Restore
+      operationId: restore_api_v1_workspaces__id__restore_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/workspaces/{id}/members:
+    get:
+      summary: Directory
+      operationId: directory_api_v1_workspaces__id__members_get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+    post:
+      summary: Join
+      operationId: join_api_v1_workspaces__id__members_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Join'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/workspaces/{id}/members/{acc}:
+    patch:
+      summary: Change
+      operationId: change_api_v1_workspaces__id__members__acc__patch
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: acc
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Acc
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/app__spaces__Edit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+    delete:
+      summary: Leave
+      operationId: leave_api_v1_workspaces__id__members__acc__delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: acc
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Acc
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/invites:
+    get:
+      summary: Invitations
+      operationId: invitations_api_v1_invites_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+    post:
+      summary: Issue
+      operationId: issue_api_v1_invites_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Invitation'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/invites/{id}:
+    delete:
+      summary: Cancel
+      operationId: cancel_api_v1_invites__id__delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/invites/{token}/accept:
+    post:
+      summary: Accept
+      operationId: accept_api_v1_invites__token__accept_post
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/workspaces/{id}/plans:
+    get:
+      tags:
+      - И2
+      summary: List Plans
+      operationId: list_plans_api_v1_workspaces__id__plans_get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+    post:
+      tags:
+      - И2
+      summary: Create
+      operationId: create_api_v1_workspaces__id__plans_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPlan'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}:
+    get:
+      tags:
+      - И2
+      summary: Detail
+      operationId: detail_api_v1_plans__plan_id__get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+    patch:
+      tags:
+      - И2
+      summary: Edit Plan
+      operationId: edit_plan_api_v1_plans__plan_id__patch
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanEdit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/health:
+    get:
+      tags:
+      - И2
+      summary: Inspect Plan
+      operationId: inspect_plan_api_v1_plans__plan_id__health_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/budget:
+    get:
+      tags:
+      - И2
+      summary: Budget
+      operationId: budget_api_v1_plans__plan_id__budget_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/items:
+    post:
+      tags:
+      - И2
+      summary: Add
+      operationId: add_api_v1_plans__plan_id__items_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewItem'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/items/{item_id}:
+    patch:
+      tags:
+      - И2
+      summary: Edit
+      operationId: edit_api_v1_plans__plan_id__items__item_id__patch
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditItem'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+    delete:
+      tags:
+      - И2
+      summary: Remove Item
+      operationId: remove_item_api_v1_plans__plan_id__items__item_id__delete
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/items/{item_id}/status:
+    patch:
+      tags:
+      - И2
+      summary: Status
+      operationId: status_api_v1_plans__plan_id__items__item_id__status_patch
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetStatus'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/items/{item_id}/assignee:
+    patch:
+      tags:
+      - И2
+      summary: Assign
+      operationId: assign_api_v1_plans__plan_id__items__item_id__assignee_patch
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Assign'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/items/{item_id}/deps:
+    put:
+      tags:
+      - И2
+      summary: Dependencies
+      operationId: dependencies_api_v1_plans__plan_id__items__item_id__deps_put
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Dependencies'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/items/{item_id}/shift:
+    post:
+      tags:
+      - И2
+      summary: Shift
+      operationId: shift_api_v1_plans__plan_id__items__item_id__shift_post
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Shift'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/issues:
+    get:
+      tags:
+      - И2
+      summary: List Issues
+      operationId: list_issues_api_v1_plans__plan_id__issues_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+    post:
+      tags:
+      - И2
+      summary: Create Issue
+      operationId: create_issue_api_v1_plans__plan_id__issues_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewIssue'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/issues/{issue_id}:
+    patch:
+      tags:
+      - И2
+      summary: Edit Issue
+      operationId: edit_issue_api_v1_plans__plan_id__issues__issue_id__patch
+      parameters:
+      - name: issue_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Issue Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditIssue'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+    delete:
+      tags:
+      - И2
+      summary: Delete Issue
+      operationId: delete_issue_api_v1_plans__plan_id__issues__issue_id__delete
+      parameters:
+      - name: issue_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Issue Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/coverage:
+    put:
+      tags:
+      - И2
+      summary: Coverage
+      operationId: coverage_api_v1_plans__plan_id__coverage_put
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Coverage'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/comments:
+    get:
+      tags:
+      - И3 · Обсуждения
+      summary: Comments
+      operationId: comments_api_v1_comments_get
+      parameters:
+      - name: plan_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      - name: target_kind
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Kind
+      - name: target_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Id
+      - name: target_field
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Field
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+    post:
+      tags:
+      - И3 · Обсуждения
+      summary: Post
+      operationId: post_api_v1_comments_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Post'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/comments/{id}:
+    patch:
+      tags:
+      - И3 · Обсуждения
+      summary: Edit
+      operationId: edit_api_v1_comments__id__patch
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/app__discussion__Edit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+    delete:
+      tags:
+      - И3 · Обсуждения
+      summary: Delete
+      operationId: delete_api_v1_comments__id__delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/comments/{id}/attachments:
+    post:
+      tags:
+      - И3 · Файлы
+      summary: Upload
+      operationId: upload_api_v1_comments__id__attachments_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: filename
+        in: query
+        required: false
+        schema:
+          type: string
+          default: file
+          title: Filename
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '413':
+          description: Файл больше 10 МБ
+        '415':
+          description: Недопустимый формат
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      security:
+      - session: []
+        csrf: []
+  /api/v1/attachments/{id}:
+    get:
+      tags:
+      - И3 · Файлы
+      summary: Download
+      operationId: download_api_v1_attachments__id__get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: preview
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Preview
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+    delete:
+      tags:
+      - И3 · Файлы
+      summary: Remove
+      operationId: remove_api_v1_attachments__id__delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/workspaces/{id}/activity:
+    get:
+      tags:
+      - И3 · Уведомления и лента
+      summary: Feed
+      operationId: feed_api_v1_workspaces__id__activity_get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: plan_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Plan Id
+      - name: actor_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor Id
+      - name: target_kind
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Kind
+      - name: target_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/me/notifications:
+    get:
+      tags:
+      - И3 · Уведомления и лента
+      summary: Prefs
+      operationId: prefs_api_v1_me_notifications_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+    patch:
+      tags:
+      - И3 · Уведомления и лента
+      summary: Configure
+      operationId: configure_api_v1_me_notifications_patch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Prefs'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/notifications:
+    get:
+      tags:
+      - И3 · Уведомления и лента
+      summary: Center
+      operationId: center_api_v1_notifications_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/notifications/unread-count:
+    get:
+      tags:
+      - И3 · Уведомления и лента
+      summary: Count
+      operationId: count_api_v1_notifications_unread_count_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+  /api/v1/notifications/read:
+    post:
+      tags:
+      - И3 · Уведомления и лента
+      summary: Read
+      operationId: read_api_v1_notifications_read_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Read'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/me/telegram/link-token:
+    post:
+      tags:
+      - И3 · Уведомления и лента
+      summary: Issue
+      operationId: issue_api_v1_me_telegram_link_token_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+        csrf: []
+  /api/v1/me/telegram:
+    delete:
+      tags:
+      - И3 · Уведомления и лента
+      summary: Unlink
+      operationId: unlink_api_v1_me_telegram_delete
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+        csrf: []
+  /api/v1/presence:
+    post:
+      tags:
+      - И3 · Live
+      summary: Presence
+      operationId: presence_api_v1_presence_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ping'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/sse:
+    get:
+      tags:
+      - И3 · Live
+      summary: Sse
+      operationId: sse_api_v1_sse_get
+      parameters:
+      - name: plan_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/event-stream: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/versions:
+    get:
+      tags:
+      - И4 · Версии
+      summary: Listing
+      operationId: listing_api_v1_plans__plan_id__versions_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+    post:
+      tags:
+      - И4 · Версии
+      summary: Create
+      operationId: create_api_v1_plans__plan_id__versions_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Save'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/versions/diff:
+    get:
+      tags:
+      - И4 · Версии
+      summary: Diff
+      operationId: diff_api_v1_plans__plan_id__versions_diff_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      - name: left
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Left
+      - name: right
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Right
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/versions/{version_id}:
+    get:
+      tags:
+      - И4 · Версии
+      summary: Get
+      operationId: get_api_v1_plans__plan_id__versions__version_id__get
+      parameters:
+      - name: version_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Version Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/approve:
+    post:
+      tags:
+      - И4 · Версии
+      summary: Approve
+      operationId: approve_api_v1_plans__plan_id__approve_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Save'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/versions/{version_id}/rollback:
+    post:
+      tags:
+      - И4 · Версии
+      summary: Rollback
+      operationId: rollback_api_v1_plans__plan_id__versions__version_id__rollback_post
+      parameters:
+      - name: version_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Version Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Save'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/import:
+    post:
+      tags:
+      - И4 · Импорт и перенос
+      summary: Import Data
+      operationId: import_data_api_v1_import_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Import'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/import/{id}/resolve:
+    post:
+      tags:
+      - И4 · Импорт и перенос
+      summary: Resolve
+      operationId: resolve_api_v1_import__id__resolve_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Resolve'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/copy:
+    post:
+      tags:
+      - И4 · Импорт и перенос
+      summary: Copy Plan
+      operationId: copy_plan_api_v1_plans__plan_id__copy_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Move'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/move:
+    post:
+      tags:
+      - И4 · Импорт и перенос
+      summary: Move
+      operationId: move_api_v1_plans__plan_id__move_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Move'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/export.json:
+    get:
+      tags:
+      - И4 · Экспорт и поиск
+      summary: Json Export
+      operationId: json_export_api_v1_plans__plan_id__export_json_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/export.xlsx:
+    get:
+      tags:
+      - И4 · Экспорт и поиск
+      summary: Excel Export
+      operationId: excel_export_api_v1_plans__plan_id__export_xlsx_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/export.pdf:
+    get:
+      tags:
+      - И4 · Экспорт и поиск
+      summary: Pdf Export
+      operationId: pdf_export_api_v1_plans__plan_id__export_pdf_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/workspaces/{id}/export:
+    get:
+      tags:
+      - И4 · Экспорт и поиск
+      summary: Workspace Export
+      operationId: workspace_export_api_v1_workspaces__id__export_get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          default: json
+          title: Format
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/orgs/current/export:
+    get:
+      tags:
+      - И4 · Экспорт и поиск
+      summary: Org Export
+      operationId: org_export_api_v1_orgs_current_export_get
+      parameters:
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          default: json
+          title: Format
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/workspaces/{id}/search:
+    get:
+      tags:
+      - И4 · Экспорт и поиск
+      summary: Search
+      operationId: search_api_v1_workspaces__id__search_get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Q
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/orgs/current/audit:
+    get:
+      tags:
+      - И4 · Эксплуатация
+      summary: Company
+      operationId: company_api_v1_orgs_current_audit_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/operator/audit:
+    get:
+      tags:
+      - И4 · Эксплуатация
+      summary: Global Audit
+      operationId: global_audit_api_v1_operator_audit_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/operator/backups:
+    get:
+      tags:
+      - И4 · Эксплуатация
+      summary: List Backups
+      operationId: list_backups_api_v1_operator_backups_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+    post:
+      tags:
+      - И4 · Эксплуатация
+      summary: New Backup
+      operationId: new_backup_api_v1_operator_backups_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+        csrf: []
+  /api/v1/operator/backups/{id}/download:
+    get:
+      tags:
+      - И4 · Эксплуатация
+      summary: Download
+      operationId: download_api_v1_operator_backups__id__download_get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/operator/backups/{id}/restore-test:
+    post:
+      tags:
+      - И4 · Эксплуатация
+      summary: Restore
+      operationId: restore_api_v1_operator_backups__id__restore_test_post
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/operator/panel:
+    get:
+      tags:
+      - И4 · Эксплуатация
+      summary: Panel
+      operationId: panel_api_v1_operator_panel_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '422':
+          description: Ошибка валидации
+      security:
+      - session: []
+  /api/v1/operator/maintenance:
+    post:
+      tags:
+      - И4 · Эксплуатация
+      summary: Set Banner
+      operationId: set_banner_api_v1_operator_maintenance_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Banner'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/board:
+    get:
+      tags:
+      - И5 · Исполнение
+      summary: Board
+      operationId: board_api_v1_plans__plan_id__board_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/board/settings:
+    patch:
+      tags:
+      - И5 · Исполнение
+      summary: Visibility
+      operationId: visibility_api_v1_plans__plan_id__board_settings_patch
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/cards/{item_id}/transition:
+    post:
+      tags:
+      - И5 · Исполнение
+      summary: Transition
+      operationId: transition_api_v1_plans__plan_id__cards__item_id__transition_post
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transition'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/cards/{item_id}/report:
+    get:
+      tags:
+      - И5 · Исполнение
+      summary: Reports
+      operationId: reports_api_v1_plans__plan_id__cards__item_id__report_get
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+    post:
+      tags:
+      - И5 · Исполнение
+      summary: Submit
+      operationId: submit_api_v1_plans__plan_id__cards__item_id__report_post
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/app__execution__Submit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/acceptance/queue:
+    get:
+      tags:
+      - И5 · Исполнение
+      summary: Queue
+      operationId: queue_api_v1_acceptance_queue_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/cards/{item_id}/accept:
+    post:
+      tags:
+      - И5 · Исполнение
+      summary: Accept
+      operationId: accept_api_v1_plans__plan_id__cards__item_id__accept_post
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/cards/{item_id}/reject:
+    post:
+      tags:
+      - И5 · Исполнение
+      summary: Reject
+      operationId: reject_api_v1_plans__plan_id__cards__item_id__reject_post
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Item Id
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reject'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/reworks:
+    get:
+      tags:
+      - И5 · Исполнение
+      summary: Reworks
+      operationId: reworks_api_v1_plans__plan_id__reworks_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/block:
+    get:
+      tags:
+      - И5 · Исполнение
+      summary: Block
+      operationId: block_api_v1_plans__plan_id__block_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/unblock:
+    post:
+      tags:
+      - И5 · Исполнение
+      summary: Unblock
+      operationId: unblock_api_v1_plans__plan_id__unblock_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Unblock'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/dilts:
+    get:
+      tags:
+      - И6 · Дилтс
+      summary: Progress
+      operationId: progress_api_v1_plans__plan_id__dilts_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/dilts/my:
+    get:
+      tags:
+      - И6 · Дилтс
+      summary: My
+      operationId: my_api_v1_plans__plan_id__dilts_my_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/dilts/my/levels/{level}:
+    put:
+      tags:
+      - И6 · Дилтс
+      summary: Draft
+      operationId: draft_api_v1_plans__plan_id__dilts_my_levels__level__put
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      - name: level
+        in: path
+        required: true
+        schema:
+          enum:
+          - environment
+          - behavior
+          - capabilities
+          - beliefs_values
+          - identity
+          - mission
+          type: string
+          title: Level
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Draft'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/dilts/my/submit:
+    post:
+      tags:
+      - И6 · Дилтс
+      summary: Submit
+      operationId: submit_api_v1_plans__plan_id__dilts_my_submit_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/app__dilts__Submit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/dilts/answers:
+    get:
+      tags:
+      - И6 · Дилтс
+      summary: Pool
+      operationId: pool_api_v1_plans__plan_id__dilts_answers_get
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+      security:
+      - session: []
+  /api/v1/plans/{plan_id}/block/extend:
+    post:
+      tags:
+      - И6 · Дилтс
+      summary: Extend
+      operationId: extend_api_v1_plans__plan_id__block_extend_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Stamp'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/block/participants/{acc}/exclude:
+    post:
+      tags:
+      - И6 · Дилтс
+      summary: Exclude
+      operationId: exclude_api_v1_plans__plan_id__block_participants__acc__exclude_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      - name: acc
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Acc
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /api/v1/plans/{plan_id}/dilts/rerun:
+    post:
+      tags:
+      - И6 · Дилтс
+      summary: Rerun
+      operationId: rerun_api_v1_plans__plan_id__dilts_rerun_post
+      parameters:
+      - name: plan_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Plan Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Repeat'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Ошибка валидации
+        '401':
+          description: Требуется вход
+        '403':
+          description: Доступ запрещён
+        '404':
+          description: Не найдено
+        '423':
+          description: План заблокирован [D84]
+        '409':
+          description: Конфликт состояния или версии
+      security:
+      - session: []
+        csrf: []
+  /health:
+    get:
+      summary: Health
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /ready:
+    get:
+      summary: Ready
+      operationId: ready_ready_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+components:
+  schemas:
+    AnswerBody:
+      properties:
+        level:
+          type: string
+          enum:
+          - environment
+          - behavior
+          - capabilities
+          - beliefs_values
+          - identity
+          - mission
+          title: Level
+        text:
+          type: string
+          title: Text
+      additionalProperties: false
+      type: object
+      required:
+      - level
+      - text
+      title: AnswerBody
+    Assign:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        assignee_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Assignee Id
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - assignee_id
+      title: Assign
+    Banner:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        enabled:
+          type: boolean
+          title: Enabled
+        message:
+          type: string
+          title: Message
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - enabled
+      title: Banner
+    Change:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        name:
+          type: string
+          minLength: 1
+          title: Name
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - name
+      title: Change
+    Channels:
+      properties:
+        in_app:
+          type: boolean
+          title: In App
+        telegram:
+          type: boolean
+          title: Telegram
+      additionalProperties: false
+      type: object
+      required:
+      - in_app
+      - telegram
+      title: Channels
+    Cover:
+      properties:
+        milestone_id:
+          type: string
+          minLength: 1
+          title: Milestone Id
+        issue_id:
+          type: string
+          minLength: 1
+          title: Issue Id
+      additionalProperties: false
+      type: object
+      required:
+      - milestone_id
+      - issue_id
+      title: Cover
+    Coverage:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        milestone_id:
+          type: string
+          minLength: 1
+          title: Milestone Id
+        issue_ids:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Issue Ids
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - milestone_id
+      - issue_ids
+      title: Coverage
+    Dependencies:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        depends_on:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Depends On
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - depends_on
+      title: Dependencies
+    Document:
+      properties:
+        schema_version:
+          type: integer
+          const: 2
+          title: Schema Version
+        plan:
+          $ref: '#/components/schemas/ImportedPlan'
+        items:
+          items:
+            $ref: '#/components/schemas/ImportedItem'
+          type: array
+          title: Items
+        issues:
+          items:
+            $ref: '#/components/schemas/ImportedIssue'
+          type: array
+          title: Issues
+        dependencies:
+          items:
+            $ref: '#/components/schemas/Edge'
+          type: array
+          title: Dependencies
+        coverage:
+          items:
+            $ref: '#/components/schemas/Cover'
+          type: array
+          title: Coverage
+      additionalProperties: false
+      type: object
+      required:
+      - schema_version
+      - plan
+      - items
+      - issues
+      - dependencies
+      - coverage
+      title: Document
+    Draft:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        session_id:
+          type: string
+          title: Session Id
+        text:
+          type: string
+          title: Text
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - session_id
+      - text
+      title: Draft
+    Edge:
+      properties:
+        item_id:
+          type: string
+          minLength: 1
+          title: Item Id
+        depends_on_id:
+          type: string
+          minLength: 1
+          title: Depends On Id
+      additionalProperties: false
+      type: object
+      required:
+      - item_id
+      - depends_on_id
+      title: Edge
+    EditIssue:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        name:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Name
+        severity:
+          anyOf:
+          - type: string
+            enum:
+            - low
+            - medium
+            - high
+            - critical
+          - type: 'null'
+          title: Severity
+        owner_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Owner Id
+        status:
+          anyOf:
+          - type: string
+            enum:
+            - open
+            - resolved
+          - type: 'null'
+          title: Status
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      title: EditIssue
+    EditItem:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        start:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: Start
+        end:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: End
+        fact_start:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: Fact Start
+        fact_end:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: Fact End
+        cost_plan:
+          anyOf:
+          - type: integer
+            maximum: 9.223372036854776e+18
+            minimum: -9.223372036854776e+18
+          - type: 'null'
+          title: Cost Plan
+        cost_fact:
+          anyOf:
+          - type: integer
+            maximum: 9.223372036854776e+18
+            minimum: -9.223372036854776e+18
+          - type: 'null'
+          title: Cost Fact
+        cost_type:
+          anyOf:
+          - type: string
+            enum:
+            - one_time
+            - recurring
+          - type: 'null'
+          title: Cost Type
+        recurrence_period:
+          anyOf:
+          - type: string
+            enum:
+            - week
+            - month
+          - type: 'null'
+          title: Recurrence Period
+        recurrence_count:
+          anyOf:
+          - type: integer
+            maximum: 2147483647.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Recurrence Count
+        milestone_type:
+          anyOf:
+          - type: string
+            enum:
+            - initial
+            - intermediate
+            - final
+          - type: 'null'
+          title: Milestone Type
+        name:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Name
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      title: EditItem
+    EditOrg:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        timezone:
+          type: string
+          minLength: 1
+          title: Timezone
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - name
+      - timezone
+      title: EditOrg
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    Import:
+      properties:
+        workspace_id:
+          type: string
+          minLength: 1
+          title: Workspace Id
+        document:
+          $ref: '#/components/schemas/Document'
+      additionalProperties: false
+      type: object
+      required:
+      - workspace_id
+      - document
+      title: Import
+    ImportedIssue:
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        severity:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+          - critical
+          title: Severity
+        owner_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Owner Id
+        id:
+          type: string
+          minLength: 1
+          title: Id
+        status:
+          type: string
+          enum:
+          - open
+          - resolved
+          title: Status
+          default: open
+        owner_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Owner Name
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - severity
+      - id
+      title: ImportedIssue
+    ImportedItem:
+      properties:
+        start:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: Start
+        end:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: End
+        fact_start:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: Fact Start
+        fact_end:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: Fact End
+        cost_plan:
+          anyOf:
+          - type: integer
+            maximum: 9.223372036854776e+18
+            minimum: -9.223372036854776e+18
+          - type: 'null'
+          title: Cost Plan
+        cost_fact:
+          anyOf:
+          - type: integer
+            maximum: 9.223372036854776e+18
+            minimum: -9.223372036854776e+18
+          - type: 'null'
+          title: Cost Fact
+        cost_type:
+          anyOf:
+          - type: string
+            enum:
+            - one_time
+            - recurring
+          - type: 'null'
+          title: Cost Type
+        recurrence_period:
+          anyOf:
+          - type: string
+            enum:
+            - week
+            - month
+          - type: 'null'
+          title: Recurrence Period
+        recurrence_count:
+          anyOf:
+          - type: integer
+            maximum: 2147483647.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Recurrence Count
+        milestone_type:
+          anyOf:
+          - type: string
+            enum:
+            - initial
+            - intermediate
+            - final
+          - type: 'null'
+          title: Milestone Type
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        kind:
+          type: string
+          enum:
+          - subgoal
+          - task
+          - activity
+          - milestone
+          title: Kind
+        parent_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Parent Id
+        slot:
+          anyOf:
+          - type: integer
+            maximum: 7.0
+            minimum: 0.0
+          - type: 'null'
+          title: Slot
+        assignee_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Assignee Id
+        id:
+          type: string
+          minLength: 1
+          title: Id
+        status:
+          type: string
+          enum:
+          - not_started
+          - in_progress
+          - blocked
+          - done
+          title: Status
+          default: not_started
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        assignee_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Assignee Name
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - kind
+      - id
+      title: ImportedItem
+    ImportedPlan:
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        goal:
+          type: string
+          title: Goal
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: ImportedPlan
+    Invitation:
+      properties:
+        org_role:
+          type: string
+          enum:
+          - org_member
+          - org_manager
+          title: Org Role
+          default: org_member
+        workspace_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Workspace Id
+        ws_role:
+          anyOf:
+          - type: string
+            enum:
+            - ws_manager
+            - ws_editor
+            - ws_commenter
+            - ws_viewer
+            - ws_guest
+          - type: 'null'
+          title: Ws Role
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+      additionalProperties: false
+      type: object
+      required:
+      - expires_at
+      title: Invitation
+    Join:
+      properties:
+        account_id:
+          type: string
+          minLength: 1
+          title: Account Id
+        ws_role:
+          type: string
+          enum:
+          - ws_manager
+          - ws_editor
+          - ws_commenter
+          - ws_viewer
+          - ws_guest
+          title: Ws Role
+        can_edit_budget:
+          type: boolean
+          title: Can Edit Budget
+          default: false
+        sections:
+          items:
+            type: string
+            enum:
+            - goal
+            - subgoals
+            - structure
+            - issues
+            - gantt
+          type: array
+          title: Sections
+        export:
+          type: boolean
+          title: Export
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - account_id
+      - ws_role
+      title: Join
+    Move:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Revision
+        workspace_id:
+          type: string
+          minLength: 1
+          title: Workspace Id
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - revision
+      - workspace_id
+      title: Move
+    New:
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Name
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: New
+    NewIssue:
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        severity:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+          - critical
+          title: Severity
+        owner_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Owner Id
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - severity
+      title: NewIssue
+    NewItem:
+      properties:
+        start:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: Start
+        end:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: End
+        fact_start:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: Fact Start
+        fact_end:
+          anyOf:
+          - type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          - type: 'null'
+          title: Fact End
+        cost_plan:
+          anyOf:
+          - type: integer
+            maximum: 9.223372036854776e+18
+            minimum: -9.223372036854776e+18
+          - type: 'null'
+          title: Cost Plan
+        cost_fact:
+          anyOf:
+          - type: integer
+            maximum: 9.223372036854776e+18
+            minimum: -9.223372036854776e+18
+          - type: 'null'
+          title: Cost Fact
+        cost_type:
+          anyOf:
+          - type: string
+            enum:
+            - one_time
+            - recurring
+          - type: 'null'
+          title: Cost Type
+        recurrence_period:
+          anyOf:
+          - type: string
+            enum:
+            - week
+            - month
+          - type: 'null'
+          title: Recurrence Period
+        recurrence_count:
+          anyOf:
+          - type: integer
+            maximum: 2147483647.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Recurrence Count
+        milestone_type:
+          anyOf:
+          - type: string
+            enum:
+            - initial
+            - intermediate
+            - final
+          - type: 'null'
+          title: Milestone Type
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        kind:
+          type: string
+          enum:
+          - subgoal
+          - task
+          - activity
+          - milestone
+          title: Kind
+        parent_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Parent Id
+        slot:
+          anyOf:
+          - type: integer
+            maximum: 7.0
+            minimum: 0.0
+          - type: 'null'
+          title: Slot
+        assignee_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Assignee Id
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - kind
+      title: NewItem
+    NewPlan:
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        goal:
+          type: string
+          title: Goal
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: NewPlan
+    OperatorChange:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        name:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Name
+        status:
+          anyOf:
+          - type: string
+            const: archived
+          - type: 'null'
+          title: Status
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      title: OperatorChange
+    Person:
+      properties:
+        account_id:
+          type: string
+          minLength: 1
+          title: Account Id
+      additionalProperties: false
+      type: object
+      required:
+      - account_id
+      title: Person
+    Ping:
+      properties:
+        plan_id:
+          type: string
+          minLength: 1
+          title: Plan Id
+      additionalProperties: false
+      type: object
+      required:
+      - plan_id
+      title: Ping
+    PlanEdit:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        kanban_enabled:
+          anyOf:
+          - type: boolean
+            const: true
+          - type: 'null'
+          title: Kanban Enabled
+        name:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Name
+        goal:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Goal
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      title: PlanEdit
+    Post:
+      properties:
+        body:
+          type: string
+          minLength: 1
+          title: Body
+        mentions:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Mentions
+        plan_id:
+          type: string
+          minLength: 1
+          title: Plan Id
+        target_kind:
+          type: string
+          enum:
+          - plan
+          - item
+          - issue
+          title: Target Kind
+        target_id:
+          type: string
+          minLength: 1
+          title: Target Id
+        target_field:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Target Field
+        parent_comment_id:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Parent Comment Id
+      additionalProperties: false
+      type: object
+      required:
+      - body
+      - plan_id
+      - target_kind
+      - target_id
+      title: Post
+    Prefs:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        channels:
+          additionalProperties:
+            $ref: '#/components/schemas/Channels'
+          type: object
+          title: Channels
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - channels
+      title: Prefs
+    Quotas:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        quota_workspaces:
+          type: integer
+          minimum: 0.0
+          title: Quota Workspaces
+        quota_members:
+          type: integer
+          minimum: 0.0
+          title: Quota Members
+        quota_disk:
+          type: integer
+          minimum: 0.0
+          title: Quota Disk
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - quota_workspaces
+      - quota_members
+      - quota_disk
+      title: Quotas
+    Read:
+      properties:
+        ids:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Ids
+      additionalProperties: false
+      type: object
+      required:
+      - ids
+      title: Read
+    Reason:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        session_id:
+          type: string
+          title: Session Id
+        reason:
+          type: string
+          minLength: 1
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - session_id
+      - reason
+      title: Reason
+    Reject:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        shift_days:
+          type: integer
+          maximum: 365.0
+          minimum: 1.0
+          title: Shift Days
+        reason:
+          type: string
+          maxLength: 2000
+          minLength: 5
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - shift_days
+      - reason
+      title: Reject
+    Repeat:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        session_id:
+          type: string
+          title: Session Id
+        comment:
+          type: string
+          minLength: 1
+          title: Comment
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - session_id
+      - comment
+      title: Repeat
+    Resolve:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        assignments:
+          additionalProperties:
+            anyOf:
+            - type: string
+              minLength: 1
+            - type: 'null'
+          type: object
+          title: Assignments
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - assignments
+      title: Resolve
+    Role:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        org_role:
+          type: string
+          enum:
+          - org_member
+          - org_manager
+          title: Org Role
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - org_role
+      title: Role
+    Save:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Revision
+        name:
+          type: string
+          minLength: 1
+          title: Name
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - revision
+      - name
+      title: Save
+    SetStatus:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        status:
+          type: string
+          enum:
+          - not_started
+          - in_progress
+          - blocked
+          - done
+          title: Status
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - status
+      title: SetStatus
+    Shift:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        days:
+          type: integer
+          title: Days
+        followers:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Followers
+          description: Идентификаторы выбранных зависимых элементов и их версии
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - days
+      title: Shift
+    Space:
+      properties:
+        name:
+          type: string
+          minLength: 1
+          title: Name
+        type:
+          type: string
+          enum:
+          - project
+          - team
+          - sandbox
+          title: Type
+        ttl_at:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Ttl At
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - type
+      title: Space
+    Stamp:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        session_id:
+          type: string
+          title: Session Id
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - session_id
+      title: Stamp
+    Switch:
+      properties:
+        tenant_id:
+          type: string
+          minLength: 1
+          title: Tenant Id
+      additionalProperties: false
+      type: object
+      required:
+      - tenant_id
+      title: Switch
+    Transition:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        stage:
+          type: string
+          enum:
+          - planned
+          - initiation
+          - implementation
+          - reporting
+          - acceptance
+          - done
+          title: Stage
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - stage
+      title: Transition
+    Unblock:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        shift_days:
+          type: integer
+          maximum: 365.0
+          minimum: 1.0
+          title: Shift Days
+        reason:
+          type: string
+          minLength: 5
+          title: Reason
+        force:
+          type: boolean
+          title: Force
+          default: false
+        session_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Session Id
+        session_version:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Session Version
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - shift_days
+      - reason
+      title: Unblock
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    Version:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      title: Version
+    Visibility:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        scope:
+          type: string
+          enum:
+          - workspace
+          - personal
+          title: Scope
+        show_planned:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Show Planned
+        show_done:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Show Done
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - scope
+      title: Visibility
+    app__dilts__Submit:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        session_id:
+          type: string
+          title: Session Id
+        answers:
+          items:
+            $ref: '#/components/schemas/AnswerBody'
+          type: array
+          maxItems: 6
+          minItems: 6
+          title: Answers
+        checklist_confirmed:
+          type: boolean
+          const: true
+          title: Checklist Confirmed
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - session_id
+      - answers
+      - checklist_confirmed
+      title: Submit
+    app__discussion__Edit:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        body:
+          type: string
+          minLength: 1
+          title: Body
+        mentions:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Mentions
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - body
+      title: Edit
+    app__execution__Submit:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        text:
+          type: string
+          minLength: 1
+          title: Text
+        attachment_ids:
+          items:
+            type: string
+            minLength: 1
+          type: array
+          title: Attachment Ids
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - text
+      title: Submit
+    app__spaces__Edit:
+      properties:
+        version:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Version
+        ws_role:
+          type: string
+          enum:
+          - ws_manager
+          - ws_editor
+          - ws_commenter
+          - ws_viewer
+          - ws_guest
+          title: Ws Role
+        can_edit_budget:
+          type: boolean
+          title: Can Edit Budget
+          default: false
+        sections:
+          items:
+            type: string
+            enum:
+            - goal
+            - subgoals
+            - structure
+            - issues
+            - gantt
+          type: array
+          title: Sections
+        export:
+          type: boolean
+          title: Export
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      - ws_role
+      title: Edit
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-session
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Значение csrf_token из GET /api/v1/me
+x-websocket:
+  path: /api/v1/ws
+  query:
+  - plan_id
+  auth: __Host-session + Origin
+  messages: server-to-client JSON

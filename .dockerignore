@@ -1,0 +1,9 @@
+*
+!app/
+!migrations/
+!alembic.ini
+!lock.txt
+!web/
+web/node_modules
+web/dist
+**/__pycache__

@@ -1,0 +1,28 @@
+name: Caesar I6
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
+      - run: pip install -r lock.txt -r requirements-test.txt ruff==0.17.8 pip-audit
+      - run: ruff check --select F,I app migrations tests load
+      - run: pip-audit -r lock.txt && cd web && npm ci && npm audit
+      - run: python -m pytest -m unit
+      - run: python -m pytest -m perm
+      - name: G1 · Isolation (blocking)
+        run: python -m pytest -m iso
+      - run: python -m pytest -m 'api or sec or dr'
+      - run: cd web && npm run build
+      - run: playwright install --with-deps chromium --only-shell
+      - run: python -m pytest -m e2e
+      - run: docker build -t caesar:i6 .

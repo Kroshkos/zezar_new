@@ -1,0 +1,2 @@
+-r lock.txt
+locust==2.48.0

@@ -1,0 +1,27 @@
+seeded 504 items
+seeded 5000 overdue Kanban cards
+[2026-12-20 14:38:15,252] 84c8d826560c/INFO/locust.main: Starting Locust 2.48.0
+[2026-12-20 14:38:15,253] 84c8d826560c/INFO/locust.main: Run time limit set to 45 seconds
+[2026-12-20 14:38:15,253] 84c8d826560c/INFO/locust.runners: Ramping to 30 users at a rate of 10.00 per second
+[2026-12-20 14:38:17,256] 84c8d826560c/INFO/locust.runners: All users spawned: {"Planner": 30} (30 total users)
+LD-08: {'processed': 5000, 'elapsed_seconds': 9.456, 'reporting_overdue': 5000, 'error': None}
+[2026-12-20 14:39:00,034] 84c8d826560c/INFO/locust.main: --run-time limit reached, shutting down
+[2026-12-20 14:39:00,052] 84c8d826560c/INFO/locust.main: Shutting down (exit code 0)
+Type     Name                                                                          # reqs      # fails |    Avg     Min     Max    Med |   req/s  failures/s
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+GET      GET plan                                                                        1681     0(0.00%) |     17       3     175      9 |   37.55        0.00
+GET      GET plan for edit                                                                419     0(0.00%) |     19       3     160     12 |    9.36        0.00
+PATCH    PATCH item                                                                       419     0(0.00%) |     54       6     515     12 |    9.36        0.00
+--------|----------------------------------------------------------------------------|-------|-------------|-------|-------|-------|-------|--------|-----------
+         Aggregated                                                                      2519     0(0.00%) |     24       3     515     10 |   56.27        0.00
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+GET      GET plan                                                                                9     14     17     22     43     67     94    120    170    175    175   1681
+GET      GET plan for edit                                                                      12     16     21     27     49     75    100    110    160    160    160    419
+PATCH    PATCH item                                                                             12     18     27     54    210    300    390    410    515    515    515    419
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+         Aggregated                                                                             10     15     19     25     51     86    190    280    490    515    515   2519
+
+{'processed': 5000, 'elapsed_seconds': 9.456, 'reporting_overdue': 5000, 'error': None}
