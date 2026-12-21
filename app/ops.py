@@ -197,6 +197,9 @@ def anonymize(c=Auth):
             409,
             "Назначьте другого администратора",
         )
+    from .schema_007 import credential
+
+    c.db.execute(credential.delete().where(credential.c.id == c.uid))
     # Preserve all content and IDs. PII removed from current profile; historical free text is retained.
     c.db.execute(
         account.update()

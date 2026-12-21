@@ -20,6 +20,7 @@ from .rights import calculator
 from .schema_001 import account, member, org, session, ws
 from .schema_003 import activity
 from .schema_005 import plan
+from .schema_007 import credential
 
 router = APIRouter(tags=["И3 · Live"])
 viewers = {}
@@ -59,6 +60,8 @@ def snapshot(raw, pid, initial=None):
         s = one(db, session, digest=digest(raw))
         check(s and not s.revoked_at and s.expires_at > now() and s.tenant_id, 401)
         actor = s.impersonated or s.account_id
+        cred = one(db, credential, id=actor)
+        check(not cred or not cred.must_change, 403)
         p = one(db, plan, tenant_id=s.tenant_id, id=pid)
         check(p, 404)
         perms = rights(db, s.tenant_id, actor, p.workspace_id)

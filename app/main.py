@@ -27,6 +27,7 @@ from . import (
     live,
     ops,
     orgs,
+    passwords,
     plans,
     scheduler,
     spaces,
@@ -155,7 +156,7 @@ async def headers(r: Request, next_call):
         hasattr(r.state, "uid")
         and res.status_code < 400
         and "__Host-session" in r.cookies
-        and r.url.path != "/api/v1/auth/logout"
+        and r.url.path not in ("/api/v1/auth/logout", "/api/v1/auth/password/change")
     ):
         res.set_cookie(
             "__Host-session",
@@ -181,6 +182,7 @@ async def headers(r: Request, next_call):
 
 for module in (
     auth,
+    passwords,
     orgs,
     spaces,
     plans,
@@ -214,7 +216,7 @@ def health():
 def ready():
     try:
         with engine.connect() as db:
-            if db.scalar(text("SELECT version_num FROM alembic_version")) == "006":
+            if db.scalar(text("SELECT version_num FROM alembic_version")) == "007":
                 return health()
     except Exception:
         pass
@@ -237,11 +239,12 @@ def schema():
     spec = generate_schema()
     spec["components"]["securitySchemes"] = {
         "session": {"type": "apiKey", "in": "cookie", "name": "__Host-session"},
+        "loginCsrf": {"type": "apiKey", "in": "cookie", "name": "__Host-login-csrf"},
         "csrf": {
             "type": "apiKey",
             "in": "header",
             "name": "X-CSRF-Token",
-            "description": "Значение csrf_token из GET /api/v1/me",
+            "description": "Значение csrf_token из GET /api/v1/me или /auth/password/csrf для входа",
         },
     }
     for path, methods in spec["paths"].items():
@@ -250,7 +253,13 @@ def schema():
                 authz = {"session": []}
                 if method not in ("get", "head", "options"):
                     authz["csrf"] = []
-                op["security"] = [authz]
+                if path == "/api/v1/auth/password/csrf":
+                    authz = {}
+                elif path == "/api/v1/auth/password/login":
+                    authz = {"loginCsrf": [], "csrf": []}
+                op["security"] = [authz] if authz else []
+                if path in ("/api/v1/auth/password/login", "/api/v1/auth/password/change"):
+                    op["responses"]["429"] = {"description": "Слишком много попыток"}
                 for code, desc in [
                     ("401", "Требуется вход"),
                     ("403", "Доступ запрещён"),

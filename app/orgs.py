@@ -9,6 +9,7 @@ from . import events
 from .access import Auth, Page, check, now, one, record
 from .assignments import require_unassigned
 from .schema_001 import account, member, org, session, tenant, uid
+from .schema_007 import credential
 
 router = APIRouter()
 Name = Annotated[str, Field(min_length=1)]
@@ -205,6 +206,8 @@ def admin(id: str, b: Person, c=Auth):
 def start(id: str, c=Auth):
     c.platform()
     check(one(c.db, org, tenant_id=c.tid, account_id=id, status="active"), 404)
+    cred = one(c.db, credential, id=id)
+    check(not cred or not cred.must_change, 403, "Пользователь должен сменить временный пароль")
     c.db.execute(session.update().where(session.c.id == c.s.id).values(impersonated=id))
     c.log("impersonate.start", id)
     return {"id": id}

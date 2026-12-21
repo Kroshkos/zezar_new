@@ -115,6 +115,7 @@ def callback(r: Request, state: str, code: str):
     tid = parts[1] or None
     p = identity(code)
     sub = str(p["id"])
+    check(not sub.startswith("local:"), 403)
     email = p["default_email"].casefold()
     with engine.connect() as conn:
         existing = one(conn, account, yandex_sub=sub)
@@ -190,6 +191,8 @@ def me(c=Auth):
         impersonating=bool(c.s.impersonated),
         tenant_id=c.tid,
         csrf_token=c.s.csrf_token,
+        auth_method="password" if c.user.yandex_sub.startswith("local:") else "yandex",
+        password_change_required=c.password_change_required,
     )
 
 

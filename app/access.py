@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from .db import engine
 from .rights import calculator
 from .schema_001 import account, audit, invite, member, org, session, tenant, ws
+from .schema_007 import credential
 
 
 def now():
@@ -174,6 +175,18 @@ class Context:
         check(
             self.real.status != "anonymized" and self.user.status != "anonymized", 401
         )
+        local = self.user.yandex_sub.startswith("local:")
+        cred = one(db, credential, id=self.user.id) if local else None
+        check(not local or cred, 401)
+        self.password_change_required = bool(cred and cred.must_change)
+        if self.password_change_required:
+            allowed = (r.method, r.url.path) in (
+                ("GET", "/api/v1/me"),
+                ("POST", "/api/v1/auth/password/change"),
+                ("POST", "/api/v1/auth/logout"),
+                ("DELETE", "/api/v1/operator/impersonate"),
+            )
+            check(allowed, 403, "Сначала смените временный пароль")
         self.op = self.real.operator and not s.impersonated
         self.uid = self.user.id
         self.tid = s.tenant_id

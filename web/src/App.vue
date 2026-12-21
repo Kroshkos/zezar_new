@@ -5,6 +5,7 @@ import {initials} from "./ui";
 const documentOrg=ref<HTMLSelectElement>();
 const menu=ref(false), initialCard=ref("");
 import Operations from "./Operations.vue";
+import LocalAccounts from "./LocalAccounts.vue";
 import AcceptanceQueue from "./AcceptanceQueue.vue";
 import Bell from "./Bell.vue";
 import Planner from "./Planner.vue";
@@ -82,6 +83,8 @@ type User = {
   impersonating: boolean;
   tenant_id: string | null;
   csrf_token: string;
+  auth_method?: string;
+  password_change_required?: boolean;
 };
 type Org = {
   id: string;
@@ -123,6 +126,35 @@ const admin = computed(
 );
 const login = "/api/v1/auth/yandex/login" + location.search;
 const origin = location.origin;
+const localLogin=ref(""), localPassword=ref(""), currentPassword=ref(""), newPassword=ref(""), confirmPassword=ref(""), authBusy=ref(false);
+async function signIn(){
+ if(authBusy.value)return;
+ authBusy.value=true;
+ await run(async()=>{
+  try{
+   const csrf=await fetch("/api/v1/auth/password/csrf");
+   if(!csrf.ok)throw new Error("Не удалось начать вход");
+   const {csrf_token}=await csrf.json();
+   const res=await fetch("/api/v1/auth/password/login",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf_token},body:JSON.stringify({login:localLogin.value,password:localPassword.value})});
+   if(!res.ok)throw new Error((await res.json()).message||"Не удалось войти");
+   localLogin.value="";
+   await load();
+  }finally{localPassword.value=""}
+ });
+ authBusy.value=false;
+}
+async function changePassword(){
+ if(authBusy.value)return;
+ if(newPassword.value!==confirmPassword.value){error.value="Новые пароли не совпадают";return}
+ authBusy.value=true;
+ await run(async()=>{
+  try{
+   await api("auth/password/change","POST",{current_password:currentPassword.value,new_password:newPassword.value});
+   await load();
+  }finally{currentPassword.value="";newPassword.value="";confirmPassword.value=""}
+ });
+ authBusy.value=false;
+}
 const banner = ref("");
 const goHome = () => location.assign("/");
 async function api(path: string, method = "GET", body?: unknown) {
@@ -161,6 +193,7 @@ async function load() {
   pending.value = [];
   inviteLink.value = "";
   user.value = await api("me");
+  if(user.value?.password_change_required){reset();orgs.value=[];sessions.value=[];return;}
   const invite = location.hash.slice(1) || sessionStorage.getItem("invite");
   if (invite && /^[\w-]+$/.test(invite)) {
     sessionStorage.removeItem("invite");
@@ -269,7 +302,7 @@ onMounted(() => {
 <template>
 <div class="shell" @keydown.esc="dismissMenu" @keydown.tab="constrain">
 <button v-if="menu" class="shade" tabindex="-1" @click="dismissMenu" aria-label="Закрыть меню"></button>
-<aside ref="sidebar" v-if="user" :class="{open:menu}" id="sidebar">
+<aside ref="sidebar" v-if="user && !user.password_change_required" :class="{open:menu}" id="sidebar">
 <div class="brand row"><div class="seal"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M5 22C1 7 22-4 35 12l-4 4c-6-10-19-9-24 6zm5 2c1-14 17-17 22-4l-7 1-3 3 6 1-6 10-5-7v-8l-3 4 1 7-8 3z"/></svg></div>ЦЕЗАРЬ</div>
 <button class="space" @click="opened?home():selectOrg()"><Ic n="building"/><span class="col grow"><small>{{org?.name || 'Организация'}}</small><b>{{opened?.name || 'Пространства'}}</b></span><Ic n="down"/></button>
 <div id="projectnav"></div>
@@ -296,8 +329,8 @@ onMounted(() => {
       Выйти
     </button>
 </div></aside>
-<main :inert="menu" :class="{guest:!user}">
-<div class="topbar" v-if="user">
+<main :inert="menu" :class="{guest:!user||user.password_change_required}">
+<div class="topbar" v-if="user&&!user.password_change_required">
 <div class="row"><button ref="menuTrigger" class="ic mobile" aria-label="Меню" aria-controls="sidebar" :aria-expanded="menu" @click="toggleMenu"><Ic n="menu"/></button>
 <button v-if="opened" class="hide" @click="home()">← Пространства</button><Ic v-if="opened" n="right" class="hide"/><span class="trail">{{opened?.name||org?.name||'Цезарь'}}</span></div>
     <Bell
@@ -312,8 +345,25 @@ onMounted(() => {
     <section v-else-if="!user" class="welcome"><div class="brand row"><div class="seal"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M5 22C1 7 22-4 35 12l-4 4c-6-10-19-9-24 6zm5 2c1-14 17-17 22-4l-7 1-3 3 6 1-6 10-5-7v-8l-3 4 1 7-8 3z"/></svg></div>ЦЕЗАРЬ</div>
       <small>ПРОЕКТНОЕ ПЛАНИРОВАНИЕ</small>
       <h1>Вход в Цезарь</h1>
-      <p>Войдите с Яндекс ID, чтобы открыть пространства вашей команды.</p>
+      <form class="auth-form" @submit.prevent="signIn">
+       <label>Логин<input v-model="localLogin" required maxlength="128" autocomplete="username"/></label>
+       <label>Пароль<input v-model="localPassword" type="password" required maxlength="128" autocomplete="current-password"/></label>
+       <button class="primary" :disabled="authBusy">Войти</button>
+      </form>
+      <span class="auth-divider">или</span>
       <a :href="login">Войти через Яндекс</a>
+      <p>Нет учётной записи или забыли пароль? Обратитесь к оператору.</p>
+    </section>
+    <section v-else-if="user.password_change_required" class="welcome">
+      <h1>Смените временный пароль</h1>
+      <p>Здравствуйте, {{user.display_name}}. Для доступа к рабочим пространствам установите свой пароль (не менее 12 символов).</p>
+      <form class="auth-form" @submit.prevent="changePassword">
+        <label>Временный пароль<input v-model="currentPassword" type="password" required autocomplete="current-password" maxlength="128"/></label>
+        <label>Новый пароль<input v-model="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"/></label>
+        <label>Повторите новый пароль<input v-model="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"/></label>
+        <button class="primary" :disabled="authBusy">Сохранить пароль и продолжить</button>
+      </form>
+      <button @click="run(async()=>{await api('auth/logout','POST');goHome()})">Выйти</button>
     </section>
     <Planner ref="controller" @route="route"
       v-else-if="opened"
@@ -356,6 +406,7 @@ onMounted(() => {
           </option>
         </select></label
       >
+      <LocalAccounts v-if="user.operator" :api="api" :orgs="orgs"/>
       <details v-if="user.operator">
         <summary>Новая организация</summary>
         <form @submit.prevent="mutate('operator/orgs', { name: company })">
@@ -483,6 +534,15 @@ onMounted(() => {
           </template>
         </article></div>
       </template>
+      <details v-if="user.auth_method==='password'&&!user.impersonating">
+        <summary>Сменить пароль</summary>
+        <form class="auth-form" @submit.prevent="changePassword">
+          <label>Текущий пароль<input v-model="currentPassword" type="password" required maxlength="128" autocomplete="current-password"/></label>
+          <label>Новый пароль<input v-model="newPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"/></label>
+          <label>Повторите новый пароль<input v-model="confirmPassword" type="password" required minlength="12" maxlength="128" autocomplete="new-password"/></label>
+          <button :disabled="authBusy">Сохранить пароль</button>
+        </form>
+      </details>
       <details v-if="!user.impersonating">
         <summary>Активные сеансы ({{ sessions.length }})</summary>
         <article v-for="s in sessions" :key="s.id">
@@ -498,3 +558,7 @@ onMounted(() => {
     </template>
   </div></main></div>
 </template>
+
+<style scoped>
+.auth-form{display:grid;gap:14px}.auth-form label{display:grid;gap:6px;text-align:left}.auth-form input{width:100%;box-sizing:border-box;color:#152038;background:white}.auth-divider{text-align:center;color:#c6caec}.welcome{width:min(430px,calc(100vw - 48px))}.welcome button{width:100%}
+</style>
