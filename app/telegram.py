@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 import time
 from contextlib import contextmanager
 from urllib.parse import urlsplit
@@ -44,50 +45,99 @@ NAMES = dict(
 )
 
 
+def private_sender(message):
+    """Only direct messages from a human in their own private chat."""
+    chat = message.get("chat") or {}
+    sender = message.get("from") or {}
+    cid = chat.get("id")
+    return (
+        chat.get("type") == "private"
+        and type(cid) is int
+        and cid > 0
+        and type(sender.get("id")) is int
+        and sender["id"] == cid
+        and sender.get("is_bot") is False
+        and not any(
+            k in message
+            for k in (
+                "sender_chat",
+                "forward_origin",
+                "forward_date",
+                "business_connection_id",
+                "via_bot",
+            )
+        )
+    )
+
+
+def parse_code(text):
+    # token_urlsafe(32) is 43 URL-safe characters. Same secret for both channels.
+    if not isinstance(text, str):
+        return None
+    match = re.fullmatch(r"(?:/start\s+)?([A-Za-z0-9_-]{43})", text.strip())
+    return match.group(1) if match else None
+
+
 def bind(message):
-    chat = message.get("chat", {})
-    text = message.get("text", "")
-    if (
-        chat.get("type") != "private"
-        or not text.startswith("/start ")
-        or not chat.get("id")
-    ):
+    if not private_sender(message):
         return False
+    raw = parse_code(message.get("text"))
+    if not raw:
+        return False
+    chat_id = str(message["chat"]["id"])
+    # transaction() holds BEGIN IMMEDIATE for the entire check/claim on SQLite.
     with contextmanager(transaction)() as db:
-        row = one(db, link, digest=digest(text[7:]))
+        row = one(db, link, digest=digest(raw))
         if (
             not row
-            or row.used
+            or row.used is not None
             or row.expires <= now()
             or not events.rights(db, row.tenant_id, row.account_id, None)
         ):
             return False
-        chat_id = str(chat["id"])
-        owner = one(db, account, telegram_chat_id=chat_id)
-        if owner and owner.id != row.account_id:
-            return False
         current = one(db, account, id=row.account_id)
-        if current.telegram_chat_id and current.telegram_chat_id != chat_id:
-            db.execute(
-                notice.update()
-                .where(
-                    notice.c.account_id == row.account_id,
-                    notice.c.channel_state == "queued",
-                )
-                .values(channel_state="cancelled")
-            )
-        db.execute(
+        if current.telegram_chat_id or one(db, account, telegram_chat_id=chat_id):
+            return False
+        at = now()
+        result = db.execute(
             link.update()
-            .where(link.c.id == row.id, link.c.tenant_id == row.tenant_id)
-            .values(used=now())
+            .where(
+                link.c.id == row.id,
+                link.c.tenant_id == row.tenant_id,
+                link.c.account_id == row.account_id,
+                link.c.used.is_(None),
+                link.c.expires > at,
+            )
+            .values(used=at)
         )
-        db.execute(
+        if result.rowcount != 1:
+            return False
+        changed = db.execute(
             account.update()
-            .where(account.c.id == row.account_id)
+            .where(account.c.id == row.account_id, account.c.telegram_chat_id.is_(None))
             .values(telegram_chat_id=chat_id)
         )
+        if changed.rowcount != 1:
+            return False
         record(db, row.tenant_id, row.account_id, "telegram.link", row.account_id)
         return True
+
+
+async def handle_message(message, call):
+    if not private_sender(message) or not isinstance(message.get("text"), str):
+        return
+    text = message["text"].strip()
+    if text in {"/start", "/help"}:
+        reply = "Откройте в Цезаре «Уведомления» → «Каналы и Telegram». Скопируйте одноразовый код и отправьте его сюда одним сообщением."
+    elif await asyncio.to_thread(bind, message):
+        reply = "Telegram подключён. В «Цезаре» выберите категории уведомлений для каждой организации. Отключить чат можно там же."
+    else:
+        reply = "Привязка не выполнена. Проверьте код и срок его действия. Для смены чата сначала отключите Telegram в «Цезаре»."
+    # Never echo the token. Delivery failure must not replay a successful bind.
+    try:
+        await call("sendMessage", dict(chat_id=message["chat"]["id"], text=reply))
+    except (httpx.HTTPError, ValueError):
+        pass
 
 
 def prepare(wait):
@@ -203,7 +253,7 @@ async def worker(token):
                         dict(offset=offset, timeout=20, allowed_updates=["message"]),
                     )
                     for update in batch["result"]:
-                        await asyncio.to_thread(bind, update.get("message", {}))
+                        await handle_message(update.get("message", {}), call)
                         offset = update["update_id"] + 1
                 except Exception:
                     await asyncio.sleep(5)

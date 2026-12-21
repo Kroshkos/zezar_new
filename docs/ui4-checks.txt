@@ -1,0 +1,10 @@
+Диаграмма Ганта 52421
+Задачи и проблемы 66917
+Риски 11350
+Дерево целей 15140
+Канбан 11894
+Coverage OK
+ws_manager 18238
+org_manager 18238
+org_admin 18684
+Dashboard logic OK

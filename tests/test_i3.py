@@ -273,7 +273,11 @@ def test_bot(client, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fixture")
     url = ok(u.post("me/telegram/link-token"))["url"]
     key = parse_qs(urlsplit(url).query)["start"][0]
-    msg = dict(text="/start " + key, chat={"type": "private", "id": 123})
+    msg = {
+        "text": "/start " + key,
+        "chat": {"type": "private", "id": 123},
+        "from": {"id": 123, "is_bot": False},
+    }
     assert not telegram.bind(dict(msg, chat={"type": "group", "id": 123}))
     assert telegram.bind(msg) and not telegram.bind(msg)
     opts = dict(V, channels={"mentioned": dict(telegram=True, in_app=True)})
@@ -358,7 +362,11 @@ def test_telegram_recheck(client, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fixture")
     raw = ok(u.post("me/telegram/link-token"))["url"].split("start=")[1]
     assert telegram.bind(
-        {"text": "/start " + raw, "chat": {"type": "private", "id": 432}}
+        {
+            "text": "/start " + raw,
+            "chat": {"type": "private", "id": 432},
+            "from": {"id": 432, "is_bot": False},
+        }
     )
     ok(
         u.patch(

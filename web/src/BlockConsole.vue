@@ -5,6 +5,8 @@ type Row=Record<string,any>;
 const props=defineProps<{pid:string,api:(p:string,m?:string,b?:unknown)=>Promise<any>,admin:boolean,manager:boolean,readonly:boolean}>();
 const emit=defineEmits(["restored"]);
 const block=ref<Row>(),progress=ref<Row>(),mine=ref<Row>(),pool=ref<Row>(),error=ref(""),reason=ref(""),days=ref(1),busy=ref(false),repeat=ref(""),excludeId=ref(""),excludeReason=ref(""),generation=ref(0);
+const wizard=ref<InstanceType<typeof DiltsWizard>>()
+defineExpose({leave:()=>wizard.value?.leave()??true,dirty:()=>!!wizard.value?.dirty})
 const names:Row={environment:"Окружение",behavior:"Поведение",capabilities:"Способности",beliefs_values:"Убеждения и ценности",identity:"Идентичность",mission:"Миссия"};
 const base=()=> "plans/"+props.pid;
 async function load(reset=false){
@@ -31,7 +33,7 @@ async function unblock(){if(busy.value||!block.value||!confirm("Разблоки
 <section class="block-console"><h2>План заблокирован</h2><p>Планирование, исполнение, обсуждения и экспорт недоступны.</p><p v-if="error" role="alert">{{error}}</p>
 <button @click="load()" :disabled="busy">Обновить состояние</button>
 <template v-if="block"><p>Причина: {{block.reason}}</p><p>Сессия Дилтса №{{block.attempt}} · срок до {{new Date(block.deadline_at*1000).toLocaleString('ru-RU')}}</p></template>
-<DiltsWizard v-if="mine" :key="generation" :pid="pid" :api="api" :initial="mine" :readonly="readonly" @submitted="load()" @reload="load(true)"/>
+<DiltsWizard ref="wizard" v-if="mine" :key="generation" :pid="pid" :api="api" :initial="mine" :readonly="readonly" @submitted="load()" @reload="load(true)"/>
 <section v-if="progress"><h3>Прогресс участников · попытка {{progress.attempt}}</h3><p>{{progress.solved?"Сессия решена":"Ожидаются ответы"}} · срок до {{new Date(progress.deadline_at*1000).toLocaleString('ru-RU')}}</p>
 <ul><li v-for="r in progress.participants" :key="r.account_id">{{r.display_name}} — {{r.excluded?'Исключён':r.submitted?'Сдал':'Не сдал'}} <span v-if="admin&&r.exclude_reason">({{r.exclude_reason}})</span></li></ul>
 <template v-if="admin&&!readonly">

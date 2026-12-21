@@ -1,0 +1,2 @@
+<script setup lang="ts">defineProps<{value:number}>()</script>
+<template><span class="row"><span class="bar"><i :style="{width:value+'%'}"></i></span><span class="percent">{{Math.round(value)}}%</span></span></template>

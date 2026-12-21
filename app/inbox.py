@@ -213,22 +213,40 @@ def cancel_links(c):
     )
 
 
-@router.post("/me/telegram/link-token")
+class TelegramLink(Body):
+    code: str
+    url: str
+    bot_username: str
+    expires_at: int
+
+
+@router.post(
+    "/me/telegram/link-token",
+    response_model=TelegramLink,
+    description="Личный чат: код или ссылка на 10 минут, одно общее использование. Для смены чата сначала отключите Telegram. [D39, A6]",
+)
 def issue(c=Auth):
     personal(c)
+    check(not c.user.telegram_chat_id, 409, "Сначала отключите прежний чат Telegram")
     check(bot_name and os.getenv("TELEGRAM_BOT_TOKEN"), 503, "Бот ещё не подключён")
     cancel_links(c)
     raw = token()
+    expires = now() + 600
     c.db.execute(
         link.insert().values(
             tenant_id=c.tid,
             account_id=c.uid,
             digest=digest(raw),
             created=time_ns(),
-            expires=now() + 600,
+            expires=expires,
         )
     )
-    return {"url": f"https://t.me/{bot_name}?start={raw}"}
+    return {
+        "url": f"https://t.me/{bot_name}?start={raw}",
+        "code": raw,
+        "bot_username": bot_name,
+        "expires_at": expires,
+    }
 
 
 @router.delete("/me/telegram")
@@ -243,4 +261,5 @@ def unlink(c=Auth):
         .where(notice.c.account_id == c.uid, notice.c.channel_state == "queued")
         .values(channel_state="cancelled")
     )
+    c.log("telegram.unlink", c.uid)
     return {"linked": False}

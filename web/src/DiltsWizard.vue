@@ -10,10 +10,19 @@ const level=computed(()=>levels[step.value][0]), chars=computed(()=>Array.from((
 const valid=computed(()=>levels.every(x=>Array.from((answers.value[x[0]]||"").trim()).length>=100));
 let timer:number|undefined, inflight:Promise<boolean>|undefined;
 const base=()=> "plans/"+props.pid+"/dilts/my";
-function changed(){saved.value=""; if(timer)window.clearTimeout(timer); timer=window.setTimeout(()=>void flush(),700);}
+const dirty=computed(()=>!data.value.submitted&&levels.some(([key])=>(answers.value[key]||"")!==(persisted.value[key]||"")))
+async function leave(){
+ if(busy.value)return false
+ if(!dirty.value&&!inflight)return true
+ busy.value=true
+ try{return await flush()&&!dirty.value}finally{busy.value=false}
+}
+defineExpose({leave,dirty})
+function reloadAttempt(){if(!dirty.value||confirm('Загрузить серверный вариант и отказаться от несохранённого текста?'))emit('reload')}
+function changed(){saved.value="Есть несохранённый текст"; if(timer)window.clearTimeout(timer); timer=window.setTimeout(()=>void flush(),700);}
 async function flush():Promise<boolean>{
   if(timer)window.clearTimeout(timer);
-  if(inflight){await inflight;return !conflict.value&&!error.value}
+  if(inflight){const ok=await inflight;return ok&&(!dirty.value||await flush())}
   if(conflict.value||data.value.submitted||props.readonly)return !conflict.value;
   const job=async()=>{try{error.value="";for(const [key] of levels){
     while((answers.value[key]||"")!==(persisted.value[key]||"")){
@@ -21,10 +30,10 @@ async function flush():Promise<boolean>{
       const r=await props.api(base()+"/levels/"+key,"PUT",{session_id:data.value.session_id,version:data.value.version,text});
       data.value.version=r.version;persisted.value[key]=text;
     }
-  }saved.value="Черновик сохранён";return true}catch(e:any){error.value=e.message;if([409,403,404,422].includes(e.status))conflict.value=true;return false}};
+  }saved.value="Черновик сохранён";return true}catch(e:any){error.value=e.message;if([409,403,404].includes(e.status))conflict.value=true;return false}};
   inflight=job();try{return await inflight}finally{inflight=undefined}
 }
-async function go(i:number){if(await flush())step.value=i}
+async function go(i:number){if(busy.value)return;busy.value=true;try{if(await flush())step.value=i}finally{busy.value=false}}
 async function submit(){if(!valid.value||!confirmReady.value||busy.value)return;busy.value=true;try{
   if(!await flush())return;
   await props.api(base()+"/submit","POST",{session_id:data.value.session_id,version:data.value.version,answers:levels.map(([level])=>({level,text:answers.value[level]})),checklist_confirmed:true});
@@ -39,7 +48,7 @@ onBeforeUnmount(()=>{if(timer)window.clearTimeout(timer)});
 <p v-if="data.rerun_comment">Комментарий к повтору: {{data.rerun_comment}}</p>
 <p v-if="data.overdue&&!data.submitted" class="warn">Срок истёк. Ответы по-прежнему можно отправить.</p>
 <p v-if="data.submitted">Ответы отправлены. План остаётся заблокированным до решения администратора.</p>
-<p v-if="error" role="alert">{{error}} <button v-if="conflict" @click="emit('reload')">Загрузить текущую попытку</button></p>
+<p v-if="error" role="alert">{{error}} <button v-if="conflict" @click="reloadAttempt">Загрузить текущую попытку</button></p>
 <div class="steps" aria-label="Уровни Дилтса"><button v-for="(x,i) in levels" :key="x[0]" :aria-current="step===i?'step':undefined" :disabled="busy" @click="go(i)">{{i+1}}. {{x[1]}}</button></div>
 <h3>{{levels[step][1]}}</h3><p>{{levels[step][2]}}</p>
 <p>Не указывайте ФИО, контакты, идентификаторы и подробности, раскрывающие автора. Семантическая анонимность свободного текста не гарантируется.</p>

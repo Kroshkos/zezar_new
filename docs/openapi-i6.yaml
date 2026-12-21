@@ -2566,13 +2566,16 @@ paths:
       tags:
       - И3 · Уведомления и лента
       summary: Issue
+      description: 'Личный чат: код или ссылка на 10 минут, одно общее использование.
+        Для смены чата сначала отключите Telegram. [D39, A6]'
       operationId: issue_api_v1_me_telegram_link_token_post
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
-              schema: {}
+              schema:
+                $ref: '#/components/schemas/TelegramLink'
         '401':
           description: Требуется вход
         '403':
@@ -5561,6 +5564,28 @@ components:
       required:
       - tenant_id
       title: Switch
+    TelegramLink:
+      properties:
+        code:
+          type: string
+          title: Code
+        url:
+          type: string
+          title: Url
+        bot_username:
+          type: string
+          title: Bot Username
+        expires_at:
+          type: integer
+          title: Expires At
+      additionalProperties: false
+      type: object
+      required:
+      - code
+      - url
+      - bot_username
+      - expires_at
+      title: TelegramLink
     Transition:
       properties:
         version:

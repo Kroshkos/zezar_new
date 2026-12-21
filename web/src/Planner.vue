@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, nextTick } from "vue";
+import { computed, onMounted, ref, nextTick, watch } from "vue";
+import Overview from "./Overview.vue";
+import PlanViews from "./PlanViews.vue";
+import Ic from "./Icon.vue";
+import MeterBar from "./Progress.vue";
+import {color,initials} from "./ui";
 import History from "./History.vue";
 import Board from "./Board.vue";
 import BlockConsole from "./BlockConsole.vue";
@@ -24,8 +29,12 @@ const props = defineProps<{
   readonly: boolean;
   initial?: string;
   initialTab?: string;
+  initialCard?: string;
+  uid:string;
+  orgRole:string;
+  timezone:string;
 }>();
-const emit = defineEmits(["close"]);
+const emit = defineEmits(["close","navigated","route"]);
 const w = props.workspace,
   api = props.api,
   root = "workspaces/" + w.id;
@@ -109,13 +118,55 @@ const types = ["subgoal", "task", "activity", "milestone"],
     "recurrence_period",
     "recurrence_count",
   ];
-const tabs = computed(() => [
-  "Дерево",
-  "Сроки",
-  "Риски",
-  "Канбан",
-  ...(has("budget:read") ? ["Смета"] : []),
-]);
+const lead=computed(()=>props.readonly||!has("members:read")||props.orgRole==="operator"?"": ["org_admin","org_manager"].includes(props.orgRole)?props.orgRole:has("dilts:completion")?"ws_manager":"")
+const icons:Row={"Обзор плана":"chart","Дерево":"tree","Канбан":"board","Задачи и проблемы":"grid","Диаграмма Ганта":"calendar","Риски":"alert","Смета":"wallet","Команда":"users","Мои мероприятия":"check"}
+const tabs=computed(()=>Object.keys(icons).filter(t=>t==="Обзор плана"?!!lead.value:t==="Смета"?has("budget:read"):["Команда","Мои мероприятия"].includes(t)?has("members:read"):true))
+const cardId=ref(props.initialCard||""),back=ref(""),listMode=ref(false)
+const person=(id:string)=>members.value.find(m=>m.account_id===id)?.display_name
+const boardRef=ref<InstanceType<typeof Board>>()
+const blockRef=ref<InstanceType<typeof BlockConsole>>()
+const baseline=ref<Row>({})
+const stale=ref<Record<string,Row>>({})
+const groups=[["name","milestone_type"],["status","reason"],["assignee_id"],dates,["depends_on"],["issue_ids"],costs]
+const differs=(a:any,b:any)=>JSON.stringify(a??null)!==JSON.stringify(b??null)
+const pending=computed(()=>groups.filter(group=>group.some(k=>differs(draft.value[k],baseline.value[k]))))
+const changed=computed(()=>!!node.value&&pending.value.length>0)
+function discard(){
+ if(!changed.value)return true
+ if(!confirm("Отбросить несохранённые правки элемента? Нажмите «Отмена», чтобы остаться в редакторе."))return false
+ draft.value={...baseline.value};stale.value={}
+ return true
+}
+function allowChange(){return (!boardRef.value||boardRef.value.leave())&&discard()}
+async function leave(){
+ if(blockRef.value)return await blockRef.value.leave()
+ return allowChange()
+}
+defineExpose({leave,dirty:()=>!!(changed.value||blockRef.value?.dirty()||boardRef.value?.dirty)})
+watch([()=>plan.value?.id,blocked,tab],()=>{
+ if(plan.value||blocked.value)emit("route",plan.value?.id||blocked.value,plan.value?tab.value:"")
+})
+watch(tab,()=>{notice.value=""})
+function navigate(t:string,id=""){
+ if(tab.value!==t&&!allowChange())return false
+ cardId.value=id;back.value="";tab.value=t;emit("navigated");window.scrollTo(0,0);return true
+}
+function openIssue(i:Row){
+ if(!navigate("Риски"))return
+ risk.value=can("issues")?{...i}:undefined
+ nextTick(()=>document.getElementById(can("issues")?"risk-form":"issue-"+i.id)?.scrollIntoView({block:"center"}))
+}
+function toggleCoverage(m:Row,id:string){
+ const ids:string[]=covered(m.id)
+ write("/coverage","PUT",{milestone_id:m.id,version:m.version,issue_ids:ids.includes(id)?ids.filter(k=>k!==id):[...ids,id]}, {...m,issue_ids:ids})
+}
+async function leavePlan(){
+ if(busy.value||!await leave())return
+ emit("route","","")
+ draft.value={};baseline.value={};stale.value={}
+ 
+ run(async()=>{requestGeneration++;blocked.value="";plan.value=undefined;health.value=undefined;issues.value=[];budget.value=undefined;selected.value="";title.value="";goal.value="";tab.value="Дерево";back.value="";cardId.value="";await listing()})
+}
 const items = computed<Row[]>(() => plan.value?.items || []);
 const get = (id: string) => items.value.find((x) => x.id === id);
 const node = computed(() => get(selected.value));
@@ -167,32 +218,10 @@ const covered = (id: string) =>
   plan
     .value!.coverage.filter((r: Row) => r.milestone_id === id)
     .map((r: Row) => r.issue_id);
-const dated = computed(() =>
-  items.value
-    .filter((x) => x.start || x.end)
-    .sort((a, b) => (a.start || a.end).localeCompare(b.start || b.end)),
-);
-const bounds = computed(() => {
-  const ds = dated.value
-    .flatMap((x) => [x.start, x.end, x.baseline?.start, x.baseline?.end])
-    .filter(Boolean)
-    .sort();
-  return [ds[0], ds[ds.length - 1]];
-});
-function bar(x: Row) {
-  const [a, b] = bounds.value.map(Date.parse),
-    unit = 100 / (b - a + 86400000),
-    start = Date.parse(x.start || x.end);
-  return {
-    left: (start - a) * unit + "%",
-    width: (Date.parse(x.end || x.start) - start + 86400000) * unit + "%",
-  };
-}
-const late = (id: string) =>
-  health.value?.conflicts.some((e: Row) =>
-    [e.predecessor, e.successor].includes(id),
-  );
-function focus(id: string, scroll = true) {
+function focus(id: string, scroll = true, internal=false) {
+  if(!internal&&!allowChange())return
+  if(!internal)notice.value=""
+  if(tab.value!=="Дерево"&&scroll&&plan.value)back.value=tab.value;
   tab.value = "Дерево";
   selected.value = id;
   idea.value = undefined;
@@ -201,6 +230,7 @@ function focus(id: string, scroll = true) {
   draft.value = x
     ? { ...x, depends_on: before(id), issue_ids: covered(id) }
     : {};
+  baseline.value={...draft.value};stale.value={}
   if (scroll && x)
     nextTick(() => editor.value?.scrollIntoView({ block: "start" }));
 }
@@ -213,22 +243,20 @@ async function all(url: string) {
   }
 }
 let requestGeneration=0;
-async function load(id: string) {
+async function load(id: string, savedKeys:string[]=[]) {
   const generation=++requestGeneration;
   const base = "plans/" + id;
-  let data;
-  try { data = await api(base); } catch (e:any) {
-    if (e.status===423) { freeze(id); return; }
-    throw e;
-  }
-  blocked.value="";
+  try { const data=await api(base);
   const [h, i, b] = await Promise.all([
     api(base + "/health"),
     all(base + "/issues"),
     has("budget:read") ? api(base + "/budget") : undefined,
   ]);
   if(generation!==requestGeneration)return;
-  plan.value = data;
+  // Keep untouched form groups independent, including their original conflict versions.
+  const prior=baseline.value, edits=draft.value, originals=stale.value
+  const keep=pending.value.filter(keys=>!keys.some(k=>savedKeys.includes(k)))
+  blocked.value="";plan.value = data;
   health.value = h;
   issues.value = i;
   budget.value = b;
@@ -236,14 +264,27 @@ async function load(id: string) {
   goal.value = data.goal;
   risk.value = undefined;
   const last = tab.value;
-  focus(get(selected.value) ? selected.value : "", false);
+  focus(get(selected.value) ? selected.value : "", false,true);
+  if(node.value&&prior.id===selected.value){
+    for(const keys of keep){
+      if(keys===costs&&!has("budget:read"))continue
+      const original=originals[keys[0]]||prior
+      if(keys.some(k=>differs(original[k],baseline.value[k])))stale.value[keys[0]]=original
+      for(const k of keys)draft.value[k]=edits[k]
+    }
+  }
   tab.value = last;
+  }catch(e:any){
+   if(generation!==requestGeneration)return;
+   if(e.status===423){freeze(id);return}
+   throw e
+  }
 }
 function freeze(id:string) {
   requestGeneration++;
-  blocked.value=id;
+  blocked.value=id; modal.value?.close();cardId.value="";back.value="";risk.value=undefined;idea.value=undefined;
   plan.value=undefined; health.value=undefined; budget.value=undefined; issues.value=[];
-  selected.value=""; draft.value={}; conflict.value=undefined; found.value=[];
+  selected.value=""; draft.value={};baseline.value={};stale.value={};notice.value=""; conflict.value=undefined; found.value=[];
   imported.value=undefined;
 }
 async function onRevoked(){
@@ -262,6 +303,7 @@ async function run(fn: () => Promise<void>) {
   } catch (e: any) {
     if(e.status===423&&plan.value){freeze(plan.value.id);}
     if ([401, 403, 404].includes(e.status)) {
+      requestGeneration++; modal.value?.close(); found.value=[]; imported.value=undefined;
       plan.value = undefined;
       budget.value = undefined;
       issues.value = [];
@@ -282,8 +324,9 @@ onMounted(() =>
     if (has("members:read")) members.value = await all(root + "/members");
     await listing();
     if (props.initial && plans.value.some((x) => x.id === props.initial)) {
+      if(props.initialTab&&tabs.value.includes(props.initialTab)) tab.value=props.initialTab;
+      else if(lead.value)tab.value="Обзор плана";
       await load(props.initial);
-      if(props.initialTab) tab.value=props.initialTab;
     }
   }),
 );
@@ -299,6 +342,7 @@ async function importFile(e: Event) {
     });
     importMap.value = {};
     await listing();
+    navigate("Дерево");
     await load(imported.value!.plan_id);
   });
   input.value = "";
@@ -320,7 +364,7 @@ function open(id: string) {
     plan.value = undefined;
     blocked.value = "";
     selected.value = "";
-    tab.value = "Дерево";
+    navigate(lead.value?"Обзор плана":"Дерево");
     await load(id);
   });
 }
@@ -358,9 +402,11 @@ function write(suffix: string, method: string, body: Row, source?: Row) {
       return;
     }
     if (suffix === "/items") selected.value = res.id;
+    const same=source?.id===selected.value&&!!selected.value
+    const keys=same?Object.keys(body):[]
     if (suffix === "") await listing();
-    await load(plan.value!.id);
-    notice.value = "Сохранено";
+    await load(plan.value!.id,keys);
+    if(plan.value)notice.value = suffix==="/coverage"?"Связи вехи сохранены":keys.includes("status")?"Статус сохранён":keys.includes("name")?"Название сохранено":keys.includes("assignee_id")?"Исполнитель сохранён":keys.includes("start")?"Даты сохранены":"Сохранено";
   });
 }
 function resolve() {
@@ -372,7 +418,7 @@ function resolve() {
   modal.value?.close();
   conflict.value = undefined;
   if (v.fields.every((k: string) => v.choice[k] === "current"))
-    run(() => load(plan.value!.id));
+    run(() => load(plan.value!.id,v.fields));
   else write(v.suffix, v.method, body, v.current);
 }
 function show(k: string, val: any): string {
@@ -390,6 +436,8 @@ function show(k: string, val: any): string {
   return labels[val] || String(val ?? "—");
 }
 function add(kind: string, parent?: string, slot?: number) {
+  if(!discard())return
+  nextTick(()=>document.querySelector<HTMLInputElement>('[aria-label="Новый элемент"]')?.focus());
   idea.value = {
     kind,
     name: "",
@@ -399,9 +447,8 @@ function add(kind: string, parent?: string, slot?: number) {
   };
 }
 function save(keys: string[], suffix = "", method = "PATCH") {
-  const x = node.value!,
-    body: Row = { version: x.version };
-  const source = { ...x, depends_on: before(x.id), issue_ids: covered(x.id) };
+  const source=stale.value[keys[0]]||baseline.value
+  const x=node.value!,body:Row={version:source.version}
   for (const k of keys) body[k] = draft.value[k] === "" ? null : draft.value[k];
   if (suffix === "/coverage") body.milestone_id = x.id;
   write(
@@ -430,11 +477,36 @@ function remove(x: Row, url: string) {
 </script>
 <template>
   <div class="planner" :aria-busy="busy">
-    <button @click="emit('close')">← Пространства</button>
+    <div v-if="plan||blocked" class="between wrap plan-title"><button class="link" @click="leavePlan" :disabled="busy">← Все планы</button><small v-if="plan">{{plan.status==='archived'?'Архив':'План'}} · {{plan.name}}</small></div>
+    <button v-else @click="emit('close')" class="mobile">← Пространства</button>
     <p role="alert" v-if="error">{{ error }}</p>
     <span class="saved" aria-live="polite">{{ notice }}</span>
-    <h1>{{ w.name }}</h1>
+    <section v-if="!plan&&!blocked" class="plan-index"><h1>{{ w.name }}</h1>
+    <div class="between wrap"><h2>Планы</h2><small>{{plans.length}} · {{w.type==='team'?'Команда':w.type==='project'?'Проект':'Песочница'}}</small></div>
     <form
+      v-if="can('members') && (w.type === 'team' || !plans.length)"
+      @submit.prevent="create"
+    >
+      <input
+        v-model.trim="newName"
+        aria-label="Название плана"
+        placeholder="Название плана"
+        required
+      /><button class="primary" :disabled="busy">Создать план</button>
+    </form>
+    <nav aria-label="Планы">
+      <button
+        v-for="p in plans"
+        :key="p.id"
+        :disabled="busy"
+        class="box listing" :aria-label="p.name || 'План заблокирован'"
+        @click="open(p.id)"
+      >
+        {{ p.name || "План заблокирован" }}
+      </button>
+    </nav>
+    <p v-if="!busy && !plans.length && !error">Планов пока нет. {{can("members")?"Введите название первого плана. Затем добавьте подцели в дерево.":""}}</p>
+    <details class="extras"><summary>Поиск, лента и файлы</summary>    <form
       @submit.prevent="
         run(async () => {
           found = (
@@ -444,7 +516,7 @@ function remove(x: Row, url: string) {
       "
     >
       <input
-        aria-label="Поиск по пространству"
+        aria-label="Поиск по пространству" placeholder="Найти элемент плана"
         v-model.trim="searchText"
         required
       /><button>Найти</button>
@@ -461,11 +533,17 @@ function remove(x: Row, url: string) {
     >
       {{ f.name }}
     </button>
-    <label v-if="can('members')"
-      >Импорт JSON v2
-      <input type="file" accept=".json,application/json" @change="importFile"
-    /></label>
-    <div v-if="imported">
+    <label v-if="can('members')" class="import-file">Импорт JSON v2
+      <input type="file" accept=".json,application/json" @change="importFile"/>
+    </label>
+    <a v-if="has('export')" :href="'/api/v1/' + root + '/export'" download
+      >Экспорт пространства JSON</a
+    >
+    <Activity :api="api" :wid="w.id" :labels="labels" :members="members" />
+    </details>
+    </section><BlockConsole ref="blockRef" v-if="blocked" :key="blocked" :pid="blocked" :api="api" :admin="has('accept')" :manager="has('dilts:completion')" :readonly="props.readonly" @restored="run(async()=>{const id=blocked;await listing();await load(id);tab='Канбан'})"/>
+    <template v-if="plan && health">
+    <div class="box" v-if="imported && imported.plan_id===plan.id">
       <p>
         Отчёт импорта · назначений для разбора:
         {{ imported.report.pending.length }}
@@ -487,35 +565,6 @@ function remove(x: Row, url: string) {
         Применить выбор
       </button>
     </div>
-    <a v-if="has('export')" :href="'/api/v1/' + root + '/export'" download
-      >Экспорт пространства JSON</a
-    >
-    <Activity :api="api" :wid="w.id" :labels="labels" :members="members" />
-    <form
-      v-if="can('members') && (w.type === 'team' || !plans.length)"
-      @submit.prevent="create"
-    >
-      <input
-        v-model.trim="newName"
-        aria-label="Название плана"
-        placeholder="Название плана"
-        required
-      /><button class="primary" :disabled="busy">Создать план</button>
-    </form>
-    <nav aria-label="Планы">
-      <button
-        v-for="p in plans"
-        :key="p.id"
-        :disabled="busy"
-        :aria-pressed="p.id === plan?.id || p.id === blocked"
-        @click="open(p.id)"
-      >
-        {{ p.name || "План заблокирован" }}
-      </button>
-    </nav>
-    <p v-if="!busy && !plans.length && !error">Планов пока нет.</p>
-    <BlockConsole v-if="blocked" :key="blocked" :pid="blocked" :api="api" :admin="has('accept')" :manager="has('dilts:completion')" :readonly="props.readonly" @restored="run(async()=>{const id=blocked;await listing();await load(id);tab='Канбан'})"/>
-    <template v-if="plan && health">
       <Collaboration
         ref="discussion"
         :key="plan.id"
@@ -530,20 +579,9 @@ function remove(x: Row, url: string) {
         @revoked="onRevoked"
         @refresh="run(() => load(plan!.id))"
       />
-      <History
-        :key="plan.id"
-        :api="api"
-        :plan="plan"
-        :write="can('members')"
-        :budget="has('budget:read')"
-        :exportable="has('export')"
-        :wid="w.id"
-        @reload="run(() => load(plan!.id))"
-        @close="emit('close')"
-      />
-      <section class="hero">
-        <small>ЦЕЛЬ ПЛАНА</small>
-        <h2>{{ plan.goal || plan.name }}</h2>
+      <section class="plan-head">
+        
+        <h1>{{ plan.goal || plan.name }}</h1>
         <button @click="discussion?.discuss('plan', plan.id, plan.name)">
           Обсудить план · {{ discussion?.marker("plan", plan.id) || 0 }}
         </button>
@@ -551,13 +589,7 @@ function remove(x: Row, url: string) {
           @click="discussion?.discuss('plan', plan.id, plan.name, 'goal')"
         >
           Цель · {{ discussion?.marker("plan", plan.id, "goal") || 0 }}</button
-        ><br />
-        <progress
-          max="100"
-          :value="plan.progress"
-          aria-label="Прогресс плана"
-        ></progress>
-        {{ pct(plan.progress) }}
+        >
         <details v-if="can('goal')">
           <summary>Изменить цель</summary>
           <form
@@ -607,56 +639,43 @@ function remove(x: Row, url: string) {
         <button
           v-if="health.uncovered.length"
           class="warn"
-          @click="tab = 'Риски'"
+          @click="navigate('Риски')"
         >
           Риски без вех · {{ health.uncovered.length }}
         </button>
       </div>
-      <nav aria-label="Разделы плана">
-        <button
-          v-for="t in tabs"
-          :key="t"
-          :aria-pressed="tab === t"
-          @click="tab = t"
-        >
-          {{ t }}
-        </button>
-      </nav>
-      <Board v-if="tab === 'Канбан'" :key="plan.id" :api="api" :plan="plan" :members="members" :readonly="props.readonly||w.status!=='active'" :manager="can('members')" @reload="run(()=>load(plan!.id))" @blocked="freeze" @revoked="emit('close')"/>
+      <Teleport to="#projectnav">
+      <nav aria-label="Разделы плана"><div class="group">Текущий план</div>
+      <button v-for="t in tabs" :key="t" class="sidebtn" :class="{active:tab===t}" :aria-pressed="tab===t" @click="navigate(t)"><Ic :n="icons[t]"/>{{t==="Дерево"?"Дерево целей":t}}</button>
+      </nav></Teleport>
+      <Overview v-if="tab==='Обзор плана'&&lead" :plan="plan" :issues="issues" :members="members" :health="health" :role="lead" :timezone="timezone" @refresh="run(()=>load(plan!.id))" @item="focus" @risk="openIssue" @card="navigate('Канбан',$event)" @board="navigate('Канбан')"/>
+      <PlanViews v-if="tab==='Задачи и проблемы'||tab==='Диаграмма Ганта'" :tab="tab" :plan="plan" :issues="issues" :health="health" :uid="uid" :editable="can('issues')" :create="can('structure')" :busy="busy" @item="focus" @risk="openIssue" @risks="navigate('Риски')" @coverage="toggleCoverage" @add="(id:string)=>{back=tab;focus(id,false);add('milestone',id)}"/>
+      <section class="box" v-if="tab==='Команда' && has('members:read')"><h2>Команда пространства</h2>
+      <details v-for="m in members" :key="m.account_id"><summary>{{initials(m.display_name)}} · {{m.display_name}} · {{items.filter(x=>x.assignee_id===m.account_id).length}}</summary>
+      <button class="listing" v-for="x in items.filter(x=>x.assignee_id===m.account_id)" :key="x.id" @click="focus(x.id)">{{labels[x.kind]}} · {{x.name}}</button></details></section>
+      <section class="list" v-if="tab==='Мои мероприятия'&&has('members:read')"><h2>Мои мероприятия</h2>
+      <p class="muted" v-if="!items.some(x=>x.kind==='activity'&&x.assignee_id===uid)">Назначений пока нет.</p>
+      <button class="box listing" v-for="x in items.filter(x=>x.kind==='activity'&&x.assignee_id===uid)" :key="x.id" @click="plan!.kanban_enabled?navigate('Канбан',x.id):focus(x.id)">{{x.name}} · {{labels[x.status]}} · {{x.end||'Без срока'}}</button></section>
+      <Board ref="boardRef" :initial-card="cardId" v-if="tab === 'Канбан'" :key="plan.id" :api="api" :plan="plan" :members="members" :readonly="props.readonly||w.status!=='active'" :manager="can('members')" @reload="run(()=>load(plan!.id))" @blocked="freeze" @revoked="emit('close')"/>
       <template v-if="tab === 'Дерево'">
-        <nav class="crumbs">
+        <div class="between wrap tree-tools"><nav class="crumbs">
+          <button v-if="back" class="link" @click="navigate(back)">← {{back}}</button>
           <button @click="focus('')">Цель</button
           ><button v-for="x in crumbs" :key="x.id" @click="focus(x.id)">
             {{ x.name }}
           </button>
-        </nav>
-        <div class="matrix">
-          <template v-for="{ i, x } in grid" :key="i">
-            <button
-              v-if="i === -1"
-              class="middle"
-              @click="focus(currentRoot?.id || '')"
-            >
-              {{ currentRoot?.name || plan.goal || plan.name }}<br />{{
-                pct((currentRoot || plan).progress)
-              }}
-            </button>
-            <button
-              v-else-if="x"
-              :class="{ chosen: x.id === selected }"
-              @click="focus(x.id)"
-            >
-              <small>{{ i + 1 }} · {{ pct(x.progress) }}</small
-              ><br />{{ x.name }}
-            </button>
-            <button
-              v-else
-              class="empty"
-              :disabled="!can(currentRoot ? 'structure' : 'subgoals')"
-              @click="add(currentRoot ? 'task' : 'subgoal', currentRoot?.id, i)"
-            >
-              ＋ {{ currentRoot ? "Задача" : "Подцель" }} {{ i + 1 }}
-            </button>
+        </nav><button class="link" @click="listMode=!listMode"><Ic :n="listMode?'grid':'list'"/>{{listMode?'Матрица':'Список'}}</button></div>
+        <div :class="listMode?'list':'matrix'">
+          <template v-for="{i,x} in grid" :key="i">
+          <button v-if="i===-1" :class="listMode?'listing box':'tile center'" @click="focus(currentRoot?.id||'')">
+          <span class="row"><span class="symbol"><Ic n="target"/></span><b>{{currentRoot?'Подцель':'Главная цель'}}</b></span>
+          <span class="name">{{currentRoot?.name||plan.goal||plan.name}}</span>
+          <MeterBar :value="(currentRoot||plan).progress"/></button>
+          <button v-else-if="x" :class="[listMode?'listing box':'tile',{chosen:x.id===selected}]" :style="color(i)" @click="focus(x.id,!!currentRoot)">
+          <span class="between"><span class="symbol"><Ic :n="['rocket','book','monitor','meg','camera','chart','cap','target'][i]"/></span><span class="avatar" v-if="person(x.assignee_id)">{{initials(person(x.assignee_id)!)}}</span></span>
+          <span class="col grow"><small>{{labels[x.kind]}} {{i+1}}</small><span class="name">{{x.name}}</span></span><MeterBar :value="x.progress"/>
+          </button>
+          <button v-else-if="!listMode||can(currentRoot?'structure':'subgoals')" :class="listMode?'listing box':'tile empty'" :disabled="!can(currentRoot?'structure':'subgoals')" @click="add(currentRoot?'task':'subgoal',currentRoot?.id,i)">＋ {{currentRoot?'Задача':'Подцель'}} {{i+1}}</button>
           </template>
         </div>
         <form
@@ -684,32 +703,16 @@ function remove(x: Row, url: string) {
           <button class="primary" :disabled="busy">Добавить</button
           ><button type="button" @click="idea = undefined">Отмена</button>
         </form>
-        <article v-if="node" ref="editor">
+        <article :inert="busy" class="box editor" v-if="node" ref="editor"><button class="link" v-if="back" @click="navigate(back)">← Вернуться</button>
           <small
             >{{ labels[node.kind] }} · {{ pct(node.progress) }} ·
             {{ labels[node.status] }}</small
           >
           <h2>{{ node.name }}</h2>
-          <nav aria-label="Обсуждение полей">
             <button @click="discussion?.discuss('item', node.id, node.name)">
               Обсудить элемент · {{ discussion?.marker("item", node.id) || 0 }}
             </button>
-            <button
-              class="field-marker"
-              v-for="field in [
-                'name',
-                'status',
-                'assignee_id',
-                ...dates,
-                ...(has('budget:read') ? costs : []),
-              ]"
-              :key="field"
-              @click="discussion?.discuss('item', node.id, node.name, field)"
-            >
-              {{ labels[field] }} ·
-              {{ discussion?.marker("item", node.id, field) || 0 }}
-            </button>
-          </nav>
+          <p class="unsaved" v-if="changed" role="status">Не сохранено · {{pending.map(g=>labels[g[0]]).join(", ")}}</p>
           <p v-if="node.reason">{{ node.reason }}</p>
           <p v-if="node.assignee_id && has('members:read')">
             {{ show("assignee_id", node.assignee_id) }}
@@ -894,6 +897,23 @@ function remove(x: Row, url: string) {
               ><button>Сохранить затраты</button>
             </form>
           </details>
+          <details class="field-discussions"><summary>Обсуждения полей</summary><nav aria-label="Обсуждение полей">
+            <button
+              class="field-marker"
+              v-for="field in [
+                'name',
+                'status',
+                'assignee_id',
+                ...dates,
+                ...(has('budget:read') ? costs : []),
+              ]"
+              :key="field"
+              @click="discussion?.discuss('item', node.id, node.name, field)"
+            >
+              {{ labels[field] }} ·
+              {{ discussion?.marker("item", node.id, field) || 0 }}
+            </button>
+          </nav></details>
           <button
             v-if="can('members') && !children(selected).length && !(plan.kanban_enabled && node.kind==='activity' && node.kanban_stage!=='planned')"
             @click="remove(node, target())"
@@ -902,48 +922,6 @@ function remove(x: Row, url: string) {
           </button>
         </article>
       </template>
-      <section v-if="tab === 'Сроки'">
-        <h2>График работ</h2>
-        <p v-if="!dated.length">Укажите даты у элементов дерева.</p>
-        <div v-else class="range">
-          <span>{{ bounds[0] }}</span
-          ><span>{{ bounds[1] }}</span>
-        </div>
-        <button
-          class="line"
-          v-for="x in dated"
-          :key="x.id"
-          :class="{
-            late: late(x.id),
-            warn: !late(x.id) && health.outside.includes(x.id),
-          }"
-          @click="focus(x.id)"
-        >
-          {{ x.name }} · {{ x.start || "…" }} — {{ x.end || "…" }}
-          <span
-            v-for="id in before(x.id)"
-            :key="id"
-            :class="{
-              red: health.conflicts.some(
-                (e: Row) => e.predecessor === id && e.successor === x.id,
-              ),
-            }"
-          >
-            ← {{ get(id)?.name }}</span
-          >
-          <span class="track"
-            ><i
-              v-if="x.baseline && (x.baseline.start || x.baseline.end)"
-              class="ghost"
-              :style="bar({ ...x, ...x.baseline })"
-            ></i
-            ><i :style="bar(x)"></i></span
-          ><small v-if="x.delta_days"
-            >Δ начало {{ x.delta_days.start ?? "—" }} / окончание
-            {{ x.delta_days.end ?? "—" }} дн.</small
-          >
-        </button>
-      </section>
       <section v-if="tab === 'Риски'">
         <h2>Реестр рисков</h2>
         <button
@@ -952,7 +930,7 @@ function remove(x: Row, url: string) {
         >
           Добавить риск
         </button>
-        <form v-if="risk" @submit.prevent="saveRisk">
+        <form id="risk-form" v-if="risk" @submit.prevent="saveRisk">
           <input
             v-model.trim="risk.name"
             placeholder="Название риска"
@@ -987,40 +965,8 @@ function remove(x: Row, url: string) {
           </select>
           <button>Сохранить риск</button>
         </form>
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Вехи</th>
-                <th
-                  v-for="i in issues"
-                  :class="{
-                    warn: health.uncovered.includes(i.id),
-                    muted: i.status === 'resolved',
-                  }"
-                  :key="i.id"
-                >
-                  {{ i.name }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="m in items.filter((x) => x.kind === 'milestone')"
-                :key="m.id"
-              >
-                <th>
-                  <button @click="focus(m.id)">{{ m.name }}</button>
-                </th>
-                <td v-for="i in issues" :key="i.id">
-                  {{ covered(m.id).includes(i.id) ? "✓" : "—" }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
         <article
-          v-for="i in issues"
+          v-for="i in issues" class="box" :id="'issue-'+i.id"
           :key="i.id"
           :class="{ muted: i.status === 'resolved' }"
         >
@@ -1069,6 +1015,17 @@ function remove(x: Row, url: string) {
           </table>
         </div>
       </section>
+      <History
+        :key="plan.id"
+        :api="api"
+        :plan="plan"
+        :write="can('members')"
+        :budget="has('budget:read')"
+        :exportable="has('export')"
+        :wid="w.id"
+        @reload="run(() => load(plan!.id))"
+        @close="emit('close')"
+      />
     </template>
     <dialog ref="modal" aria-labelledby="stale">
       <template v-if="conflict"
@@ -1110,7 +1067,7 @@ function remove(x: Row, url: string) {
         <button
           @click="
             modal?.close();
-            run(() => load(plan!.id));
+            run(() => load(plan!.id,conflict?.fields||[]));
           "
         >
           Загрузить текущую версию
@@ -1119,158 +1076,3 @@ function remove(x: Row, url: string) {
     </dialog>
   </div>
 </template>
-<style scoped>
-.field-marker {
-  font-size: 0.85rem;
-  padding: 5px 9px;
-}
-nav,
-.list,
-.warnings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px 0;
-}
-[aria-pressed="true"],
-.middle {
-  background: #164e45;
-  color: white;
-}
-.matrix {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.matrix button {
-  min-height: 98px;
-  padding: 8px;
-  overflow-wrap: anywhere;
-}
-.empty {
-  border: 1px dashed #80988e;
-  background: #eef3ef;
-}
-.chosen {
-  outline: 3px solid #287968;
-}
-.crumbs button {
-  font-size: 14px;
-  border: none;
-  background: transparent;
-  text-decoration: underline;
-}
-.saved {
-  color: #22624b;
-  margin-left: 1em;
-}
-.hero {
-  background: #e5efe9;
-}
-progress {
-  accent-color: #25624f;
-  width: 62%;
-}
-form {
-  align-items: end;
-}
-label {
-  max-width: 100%;
-}
-.warn {
-  background: #fff1ca;
-  color: #744509;
-}
-.late,
-[role="alert"] {
-  background: #ffebe6;
-  color: #912c20;
-}
-.red {
-  color: #971e0d;
-  font-weight: bold;
-}
-.muted {
-  color: #586860;
-  background: #edf0ee;
-}
-.line {
-  width: 100%;
-  text-align: left;
-  margin: 4px 0;
-}
-.track {
-  display: block;
-  position: relative;
-  background: #dae6e0;
-  height: 10px;
-  margin: 7px 0;
-}
-.track .ghost {
-  opacity: 0.35;
-  top: -5px;
-  height: 7px;
-  background: #486b83;
-}
-.track i {
-  position: absolute;
-  background: currentColor;
-  min-width: 2px;
-  height: 100%;
-  border-radius: 3px;
-}
-.range {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-}
-.scroll {
-  overflow: auto;
-  margin-top: 14px;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-td,
-th {
-  padding: 10px;
-  text-align: left;
-  border-bottom: 1px solid #c9d4ce;
-  min-width: 90px;
-}
-dialog {
-  border: 1px solid #cedbd2;
-  border-radius: 15px;
-  max-width: min(95vw, 600px);
-  color: inherit;
-}
-dialog::backdrop {
-  background: #103d3877;
-}
-fieldset {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-  border: 1px solid #cad8d5;
-  margin-bottom: 12px;
-  overflow-wrap: anywhere;
-}
-:disabled {
-  cursor: default;
-  opacity: 0.75;
-}
-@media (max-width: 500px) {
-  .matrix {
-    gap: 5px;
-  }
-  .matrix button {
-    font-size: 14px;
-    padding: 4px;
-  }
-  article,
-  section {
-    padding: 12px;
-  }
-}
-</style>

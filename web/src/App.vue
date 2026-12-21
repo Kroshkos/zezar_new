@@ -1,10 +1,78 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, nextTick } from "vue";
+import Ic from "./Icon.vue";
+import {initials} from "./ui";
+const documentOrg=ref<HTMLSelectElement>();
+const menu=ref(false), initialCard=ref("");
 import Operations from "./Operations.vue";
 import AcceptanceQueue from "./AcceptanceQueue.vue";
 import Bell from "./Bell.vue";
 import Planner from "./Planner.vue";
 const opened = ref<Space>();
+const controller=ref<InstanceType<typeof Planner>>()
+const menuTrigger=ref<HTMLButtonElement>()
+const sidebar=ref<HTMLElement>()
+const mobile=window.matchMedia("(max-width:940px)")
+function dismissMenu(){
+ if(!menu.value)return
+ menu.value=false
+ nextTick(()=>menuTrigger.value?.focus())
+}
+function toggleMenu(){
+ if(menu.value)return dismissMenu()
+ menu.value=true
+ nextTick(()=>(sidebar.value?.querySelector<HTMLButtonElement>(".sidebtn.active")||sidebar.value?.querySelector<HTMLButtonElement>("button.space"))?.focus())
+}
+function constrain(e:KeyboardEvent){
+ if(!menu.value)return
+ const buttons=Array.from(sidebar.value?.querySelectorAll<HTMLElement>("button:not(:disabled)")||[])
+ const i=buttons.indexOf(document.activeElement as HTMLElement)
+ if(i===-1||(!e.shiftKey&&i===buttons.length-1)||(e.shiftKey&&i===0)){
+   e.preventDefault()
+   buttons[e.shiftKey?buttons.length-1:0]?.focus()
+ }
+}
+function selectOrg(){menu.value=false;nextTick(()=>documentOrg.value?.focus())}
+async function allowed(){return !controller.value||await controller.value.leave()}
+let current=location.pathname+location.search
+let restoring=false
+function route(pid="",tab="",replace=false){
+ const q=new URLSearchParams()
+ if(opened.value)q.set("workspace",opened.value.id)
+ if(pid)q.set("plan",pid)
+ if(pid&&tab)q.set("tab",tab)
+ const url=q.size?"/?"+q.toString():"/"
+ if(current!==url||location.pathname+location.search!==url){
+  if(replace||restoring)history.replaceState(null,"",url)
+  else history.pushState(null,"",url)
+ }
+ current=url
+}
+function enter(space:Space,pid="",tab="",card=""){
+ menu.value=false;initial.value=pid;initialTab.value=tab;initialCard.value=card;opened.value=space
+ route(pid,tab)
+}
+function reset(){
+ opened.value=undefined;initial.value="";initialTab.value="";initialCard.value="";menu.value=false
+}
+async function home(force=false){
+ if(!force&&!await allowed())return
+ reset();route();await run(load)
+}
+async function restore(){
+ if(restoring)return
+ restoring=true
+ try{
+   if(!await allowed()){history.pushState(null,"",current);return}
+   reset();ready.value=false
+   sessionStorage.removeItem("destination")
+   await run(load)
+ }finally{restoring=false}
+}
+function archiveSpace(w:Space){
+ if(w.status==="active"&&!confirm("Отправить «"+w.name+"» в архив? Изменения станут недоступны."+(w.type==="sandbox"?" Гости потеряют доступ.":"")))return
+ mutate("workspaces/"+w.id+(w.status==="active"?"/archive":"/restore"),{version:w.version})
+}
 const initial = ref("");
 const initialTab=ref("");
 type User = {
@@ -20,6 +88,7 @@ type Org = {
   name: string;
   org_role: string;
   quota_workspaces: number;
+  timezone: string;
 };
 type Space = {
   id: string;
@@ -124,9 +193,10 @@ async function load() {
       if (match) {
         opened.value = match;
         initial.value = incoming.get("plan") || "";
+        initialTab.value=incoming.get("tab")||"";
       }
-      history.replaceState(null, "", "/");
-    }
+      route(initial.value,initialTab.value,true)
+    }else current=location.pathname+location.search
     if (admin.value) pending.value = await all("pending");
   }
   sessions.value = user.value?.impersonating ? [] : await all("auth/sessions");
@@ -178,6 +248,11 @@ function invite(w: Space, e: Event) {
   });
 }
 onMounted(() => {
+  window.addEventListener("popstate",restore)
+  mobile.addEventListener("change",()=>{menu.value=false})
+  window.addEventListener("beforeunload",e=>{
+    if(controller.value?.dirty()){e.preventDefault();e.returnValue=true}
+  })
   if (new URLSearchParams(location.search).has("workspace"))
     sessionStorage.setItem("destination", location.search);
   if (location.hash) sessionStorage.setItem("invite", location.hash.slice(1));
@@ -192,8 +267,16 @@ onMounted(() => {
 });
 </script>
 <template>
-  <header>
-    <strong>Цезарь</strong><span v-if="user">{{ user.display_name }}</span>
+<div class="shell" @keydown.esc="dismissMenu" @keydown.tab="constrain">
+<button v-if="menu" class="shade" tabindex="-1" @click="dismissMenu" aria-label="Закрыть меню"></button>
+<aside ref="sidebar" v-if="user" :class="{open:menu}" id="sidebar">
+<div class="brand row"><div class="seal"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M5 22C1 7 22-4 35 12l-4 4c-6-10-19-9-24 6zm5 2c1-14 17-17 22-4l-7 1-3 3 6 1-6 10-5-7v-8l-3 4 1 7-8 3z"/></svg></div>ЦЕЗАРЬ</div>
+<button class="space" @click="opened?home():selectOrg()"><Ic n="building"/><span class="col grow"><small>{{org?.name || 'Организация'}}</small><b>{{opened?.name || 'Пространства'}}</b></span><Ic n="down"/></button>
+<div id="projectnav"></div>
+<template v-if="!opened"><div class="group">Пространства</div>
+<button class="sidebtn" v-for="space in spaces" :key="space.id" @click="enter(space)"><Ic n="folder"/>{{space.name}}</button>
+<button class="sidebtn" @click="selectOrg"><Ic n="building"/>Выбрать организацию</button></template>
+<div class="foot"><div class="person"><span class="avatar">{{initials(user.display_name)}}</span><span class="col grow"><b>{{user.display_name}}</b><small>{{user.operator?'Оператор':org?.org_role==='org_admin'?'Администратор':org?.org_role==='org_manager'?'Менеджер организации':'Участник'}}</small></span></div>
     <button
       v-if="user?.impersonating"
       @click="mutate('operator/impersonate', undefined, 'DELETE')"
@@ -204,6 +287,7 @@ onMounted(() => {
       v-else-if="user"
       @click="
         run(async () => {
+          if(!await allowed())return;
           await api('auth/logout', 'POST');
           goHome();
         })
@@ -211,55 +295,54 @@ onMounted(() => {
     >
       Выйти
     </button>
-  </header>
-  <main>
-    <p v-if="banner" role="status">{{ banner }}</p>
+</div></aside>
+<main :inert="menu" :class="{guest:!user}">
+<div class="topbar" v-if="user">
+<div class="row"><button ref="menuTrigger" class="ic mobile" aria-label="Меню" aria-controls="sidebar" :aria-expanded="menu" @click="toggleMenu"><Ic n="menu"/></button>
+<button v-if="opened" class="hide" @click="home()">← Пространства</button><Ic v-if="opened" n="right" class="hide"/><span class="trail">{{opened?.name||org?.name||'Цезарь'}}</span></div>
     <Bell
       v-if="user?.tenant_id && !user.impersonating"
       :key="user.tenant_id"
       :api="api"
     />
+</div><div class="page">
+<p v-if="banner" class="flag" role="status">{{banner}}</p>
     <p aria-live="polite">{{ error }}</p>
     <p v-if="!ready">Загрузка…</p>
-    <section v-else-if="!user" class="welcome">
+    <section v-else-if="!user" class="welcome"><div class="brand row"><div class="seal"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M5 22C1 7 22-4 35 12l-4 4c-6-10-19-9-24 6zm5 2c1-14 17-17 22-4l-7 1-3 3 6 1-6 10-5-7v-8l-3 4 1 7-8 3z"/></svg></div>ЦЕЗАРЬ</div>
       <small>ПРОЕКТНОЕ ПЛАНИРОВАНИЕ</small>
       <h1>Вход в Цезарь</h1>
       <p>Войдите с Яндекс ID, чтобы открыть пространства вашей команды.</p>
       <a :href="login">Войти через Яндекс</a>
     </section>
-    <Planner
+    <Planner ref="controller" @route="route"
       v-else-if="opened"
-      :workspace="opened"
+      :workspace="opened" :key="opened.id" :uid="user.id" :org-role="org?.org_role||''" :timezone="org?.timezone||'Europe/Moscow'" :initial-card="initialCard" @navigated="dismissMenu"
       :initial="initial"
       :initial-tab="initialTab"
       :api="api"
       :readonly="user.impersonating"
-      @close="
-        opened = undefined;
-        initial = '';
-        initialTab = '';
-        run(load);
-      "
+      @close="home(true)"
     />
     <template v-else>
       <h1>Пространства</h1>
-      <Operations
+      <div class="home-actions"><Operations
         v-if="admin"
         :key="user.tenant_id || 'platform'"
         :api="api"
         :operator="user.operator"
       />
-      <AcceptanceQueue v-if="org?.org_role==='org_admin'" :api="api" @open="(wid,pid)=>{opened=spaces.find(x=>x.id===wid);initial=pid;initialTab='Канбан'}"/>
-      <div v-if="admin && org">
+      <AcceptanceQueue v-if="org?.org_role==='org_admin'" :api="api" @open="(wid,pid,card)=>{const space=spaces.find(x=>x.id===wid);if(space)enter(space,pid,'Канбан',card)}"/>
+      <div class="row wrap" v-if="admin && org">
         <a href="/api/v1/orgs/current/export" download
           >Экспорт организации JSON</a
         >
         <a href="/api/v1/orgs/current/export?format=xlsx" download>XLSX</a>
       </div>
-      <label
+      </div><label class="orgpicker"
         >Организация
         <select
-          :value="user.tenant_id || ''"
+          ref="documentOrg" :value="user.tenant_id || ''"
           :disabled="user.impersonating"
           @change="
             mutate('orgs/switch', {
@@ -358,24 +441,17 @@ onMounted(() => {
         <p v-if="inviteLink" role="status">
           Одноразовая ссылка <code>{{ inviteLink }}</code>
         </p>
-        <article v-for="w in spaces" :key="w.id">
-          <small
+        <div class="spacegrid"><article class="box workspace" v-for="w in spaces" :key="w.id">
+          <span class="symbol"><Ic n="folder"/></span><small
             >{{ types[w.type] }} ·
             {{ w.status === "active" ? "Активно" : "В архиве" }}</small
           >
           <h2>{{ w.name }}</h2>
-          <button class="primary" @click="opened = w">Открыть планы</button>
+          <button class="primary" @click="enter(w)">Открыть планы</button>
           <template v-if="!user.impersonating">
             <button
               v-if="admin"
-              @click="
-                mutate(
-                  'workspaces/' +
-                    w.id +
-                    (w.status === 'active' ? '/archive' : '/restore'),
-                  { version: w.version },
-                )
-              "
+              @click="archiveSpace(w)"
             >
               {{ w.status === "active" ? "В архив" : "Восстановить" }}
             </button>
@@ -405,7 +481,7 @@ onMounted(() => {
               </form>
             </details>
           </template>
-        </article>
+        </article></div>
       </template>
       <details v-if="!user.impersonating">
         <summary>Активные сеансы ({{ sessions.length }})</summary>
@@ -420,5 +496,5 @@ onMounted(() => {
         </article>
       </details>
     </template>
-  </main>
+  </div></main></div>
 </template>
