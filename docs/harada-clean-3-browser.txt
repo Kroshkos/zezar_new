@@ -1,0 +1,6 @@
+E             - [pid=132][err] /usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found
+E             - [pid=186][err] /usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found
+E           [pid=132][err] /usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found
+E           [pid=186][err] /usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found
+ERROR tests/test_harada_clean_ui.py::test_all_sections_default_to_map_and_filter
+ERROR tests/test_harada_clean_ui.py::test_portfolio_drawer_and_procurement - ...

@@ -11,8 +11,9 @@ from sqlalchemy import select
 
 from . import harada_execution as he
 from .access import Auth, check, now, one
+from .domain import activity_budget
 from .harada_acl import clean
-from .schema_001 import account, org, uid
+from .schema_001 import account, org, uid, ws
 from .schema_005 import plan
 from .schema_008 import binding, grant, node, relation, task_binding
 from .schema_010 import item
@@ -293,6 +294,55 @@ class Scope:
             ],
         )
 
+    def map_budget(self, rows):
+        """Sum only readable, unlocked project budgets inside the requested branch."""
+        visible = {r.id for r in rows}
+        totals = {}
+
+        def add(id, planned, actual):
+            entry = totals.setdefault(id, {"planned": 0, "actual": 0, "projects": 0})
+            entry["planned"] += planned
+            entry["actual"] += actual
+            entry["projects"] += 1
+
+        for r in rows:
+            if r.level != 2 or self.locked(r.id) or not self.allows(r.id):
+                continue
+            b = one(self.c.db, binding, tenant_id=self.c.tid, node_id=r.id)
+            if not b:
+                continue
+            p = one(self.c.db, plan, tenant_id=self.c.tid, id=b.plan_id)
+            if not p or p.status == "blocked":
+                continue
+            w = one(self.c.db, ws, tenant_id=self.c.tid, id=p.workspace_id)
+            if not w or "budget:read" not in self.c.rights(w):
+                continue
+            items = (
+                self.c.db.execute(
+                    select(item).where(
+                        item.c.tenant_id == self.c.tid,
+                        item.c.plan_id == p.id,
+                        item.c.deleted_at.is_(None),
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            sums = activity_budget(items)
+            for ancestor in self.ancestors(r.id):
+                if ancestor in visible:
+                    add(ancestor, sums["planned"], sums["actual"])
+            for link in self.c.db.execute(
+                select(task_binding).where(
+                    task_binding.c.tenant_id == self.c.tid,
+                    task_binding.c.plan_id == p.id,
+                )
+            ).mappings():
+                if link.node_id in visible and link.item_id in sums["items"]:
+                    x = sums["items"][link.item_id]
+                    add(link.node_id, x["planned"], x["actual"])
+        return totals
+
     def tree(self, anchor):
         # One response is confined to a chosen starting branch, even for grants in several branches.
         self.get(anchor)
@@ -313,9 +363,13 @@ class Scope:
                 )
             ).mappings()
         ]
-        return dict(
-            anchor=anchor, nodes=[self.public(r, anchor) for r in rows], relations=links
-        )
+        result = [self.public(r, anchor) for r in rows]
+        if clean():
+            budgets = self.map_budget(rows)
+            for r in result:
+                if r["id"] in budgets:
+                    r["budget"] = budgets[r["id"]]
+        return dict(anchor=anchor, nodes=result, relations=links)
 
 
 @router.get("/harada/status")

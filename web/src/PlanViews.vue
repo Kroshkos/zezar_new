@@ -2,7 +2,7 @@
 import {computed,ref,nextTick,watch,onMounted,onUnmounted} from "vue"
 import {type Row,day,color} from "./ui"
 import Ic from "./Icon.vue"
-const p=defineProps<{plan:Row,issues:Row[],health:Row,tab:string,uid:string,editable:boolean,create:boolean,busy:boolean}>()
+const p=defineProps<{plan:Row,issues:Row[],health:Row,tab:string,uid:string,editable:boolean,create:boolean,busy:boolean,global?:boolean,canLink?:(t:Row,r:Row)=>boolean,canCreate?:(a:Row)=>boolean}>()
 const emit=defineEmits(["item","risk","coverage","add","risks"])
 const matrix=computed(()=>p.tab==="Задачи и проблемы")
 const query=ref("")
@@ -56,7 +56,8 @@ function matches(x:Row){
 }
 const rows=computed(()=>tasks.value.filter(matches))
 const dialog=ref<HTMLDialogElement>(),task=ref<Row>(),issue=ref<Row>()
-function connect(t:Row,r:Row){task.value=t;issue.value=r;dialog.value?.showModal()}
+function allowed(t:Row,r:Row){return p.editable&&(!p.canLink||p.canLink(t,r))}
+function connect(t:Row,r:Row){if(!allowed(t,r))return;task.value=t;issue.value=r;dialog.value?.showModal()}
 const acts=computed(()=>nodes.value.filter(x=>x.parent_id===task.value?.id&&x.kind==="activity"))
 const linked=(m:Row)=>marksAt(task.value!,issue.value!).some(x=>x.id===m.id)
 function toggle(m:Row){
@@ -129,7 +130,7 @@ function move(e:KeyboardEvent,index:number){
 <div class="between wrap filters"><h2>{{matrix?tab:'Диаграмма Ганта'}}</h2>
 <div class="row wrap">
 <input v-if="!matrix" type="search" aria-label="Поиск на диаграмме" placeholder="Поиск по названию" v-model="query"/>
-<select aria-label="Подцель" v-model="branch"><option value="">Все подцели</option><option v-for="g in goals" :key="g.id" :value="g.id">{{g.name}}</option></select>
+<select v-if="!p.global" aria-label="Подцель" v-model="branch"><option value="">Все подцели</option><option v-for="g in goals" :key="g.id" :value="g.id">{{g.name}}</option></select>
 <select aria-label="Отбор" v-model="filter"><option value="">Все</option><option value="mine">Мои</option><option value="open">Незавершённые</option><option value="risk">С открытыми проблемами</option></select>
 <button v-if="matrix" class="link" @click="emit('risks')">Реестр рисков <Ic n="right"/></button>
 <button v-else class="link" @click="zoom=!zoom">{{zoom?'Уменьшить':'Увеличить'}}</button></div></div>
@@ -141,15 +142,15 @@ function move(e:KeyboardEvent,index:number){
 <table class="coverage" :style="{'--issues':risks.length}" aria-label="Задачи и проблемы">
 <thead><tr><th scope="col" class="corner"><b>Задачи</b><small>{{rows.length}} из {{tasks.length}}</small></th>
 <th scope="col" v-for="r in risks" :key="r.id" :class="columnTone(r)">
-<button @click="emit('risk',r)" class="axis"><b>{{r.name}}</b><small>{{r.status==='resolved'?'Решена':count(r)?'Задач · '+count(r):'Без вех'}}</small></button>
+<button @click="emit('risk',r)" class="axis"><b>{{r.name}}</b><small v-if="p.global">{{r.project_name}}</small><small>{{r.status==='resolved'?'Решена':count(r)?'Задач · '+count(r):'Без вех'}}</small></button>
 </th></tr></thead>
 <tbody><tr v-for="t in rows" :key="t.id">
 <th scope="row" :class="{spread:width(t)>1}"><button class="axis" @click="emit('item',t.id)"><small>{{byId.get(t.parent_id)?.name}}</small><b>{{t.name}}</b><small class="rowbadge" v-if="width(t)>1">Проблем · {{width(t)}}</small></button></th>
 <td v-for="r in risks" :key="r.id" :class="cellTone(t,r)">
 <div v-if="marksAt(t,r).length" class="cellfilled">
 <button v-for="m in marksAt(t,r)" :key="m.id" @click="emit('item',m.id)" class="markpill" :title="byId.get(m.parent_id)?.name"><i class="diamond"></i><span>{{m.name}}</span></button>
-<button v-if="editable" class="celladd" @click="connect(t,r)" :aria-label="'Изменить связи — '+t.name+' · '+r.name"><Ic n="edit"/></button></div>
-<button v-else-if="editable" class="cellzero" @click="connect(t,r)" :aria-label="'Связать вехи — '+t.name+' · '+r.name"><span>—</span><Ic n="plus"/></button><span v-else class="cellzero">—</span>
+<button v-if="allowed(t,r)" class="celladd" @click="connect(t,r)" :aria-label="'Изменить связи — '+t.name+' · '+r.name"><Ic n="edit"/></button></div>
+<button v-else-if="allowed(t,r)" class="cellzero" @click="connect(t,r)" :aria-label="'Связать вехи — '+t.name+' · '+r.name"><span>—</span><Ic n="plus"/></button><span v-else class="cellzero">—</span>
 </td></tr></tbody></table></div>
 <dialog ref="dialog"><template v-if="task&&issue">
 <div class="between"><h2>{{task.name}}</h2><button @click="dialog?.close()" aria-label="Закрыть"><Ic n="x"/></button></div>
@@ -157,7 +158,7 @@ function move(e:KeyboardEvent,index:number){
 <div v-for="a in acts" :key="a.id"><h3>{{a.name}}</h3>
 <div class="between" v-for="m in nodes.filter(x=>x.parent_id===a.id)" :key="m.id"><span>{{m.name}}</span>
 <button class="link" :disabled="busy" @click="toggle(m)">{{linked(m)?'Отвязать':'Связать'}}</button></div>
-<button class="link" v-if="create" @click="dialog?.close();emit('add',a.id)">Создать веху и затем вернуться к связям</button></div>
+<button class="link" v-if="create&&(!p.canCreate||p.canCreate(a))" @click="dialog?.close();emit('add',a.id)">Создать веху и затем вернуться к связям</button></div>
 </template></dialog>
 </template>
 <template v-else>
@@ -170,7 +171,7 @@ function move(e:KeyboardEvent,index:number){
 <tr v-if="first" class="spacer" aria-hidden="true"><td colspan="2" :style="{height:first*rowHeight+'px'}"></td></tr>
 <tr v-for="(x,index) in visible" :aria-rowindex="first+index+2" :key="x.id" :style="color(ancestor(x,'subgoal')?.slot||0)">
 <th><div class="summary"><button class="line txt" :title="x.name" :data-index="first+index" @keydown="move($event,first+index)" @click="emit('item',x.id)">{{x.name}}</button>
-<small class="subtxt" :class="{late:x.overdue||conflicts.has(x.id),warn:outside.has(x.id)}">{{x.start||'…'}} — {{x.end||'…'}}</small>
+<small v-if="p.global" class="subtxt">{{x.project_name}}</small><small class="subtxt" :class="{late:x.overdue||conflicts.has(x.id),warn:outside.has(x.id)}">{{x.start||'…'}} — {{x.end||'…'}}</small>
 <small v-if="before(x)" :title="before(x)" :class="{late:conflicts.has(x.id)}" class="subtxt">← {{before(x)}}</small>
 <small v-if="baseline&&x.delta_days?.start" class="subtxt">Сдвиг начала · {{x.delta_days.start}} дн.</small>
 <small v-if="baseline&&x.delta_days?.end" class="subtxt">Сдвиг окончания · {{x.delta_days.end}} дн.</small></div></th>

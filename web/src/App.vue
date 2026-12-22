@@ -74,7 +74,7 @@ async function chooseSection(t:string){
  if(haradaOpen.value&&org.value)await run(async()=>{spaces.value=await all("workspaces")});
  if(t==="Карта"){reset();haradaOpen.value=true;route();return}
  if(t==="Настройки"){reset();haradaOpen.value=false;route();return}
- if(t==="Дерево"){reset();haradaOpen.value=false;globalPage.value="portfolio";sectionName.value=t;route();return}
+ if(t!=="Обзор плана"){reset();haradaOpen.value=false;globalPage.value="portfolio";sectionName.value=t;route();return}
  if(opened.value&&controller.value&&eligibleFor(opened.value,t)){controller.value.navigate(t);sectionName.value=t;return}
  reset();haradaOpen.value=false;globalPage.value="picker";sectionName.value=t;route();await run(async()=>{spaces.value=await all("workspaces")});
 }
@@ -402,7 +402,7 @@ onMounted(() => {
       <button @click="run(async()=>{await api('auth/logout','POST');goHome()})">Выйти</button>
     </section>
     <Harada ref="mapView" v-else-if="haradaOpen&&haradaEnabled" :api="api" :clean="haradaClean" @close="haradaOpen=false" @execution="openExecution"/>
-    <Portfolio v-else-if="globalPage==='portfolio'&&org" :key="org.id" ref="portfolio" :api="api" :spaces="spaces" :uid="user.id" :org-role="org.org_role" :timezone="org.timezone" :readonly="user.impersonating"/>
+    <Portfolio v-else-if="globalPage==='portfolio'&&org" :key="org.id+sectionName" ref="portfolio" @section="chooseSection" :tab="sectionName" :api="api" :spaces="spaces" :uid="user.id" :org-role="org.org_role" :timezone="org.timezone" :readonly="user.impersonating"/>
     <section v-else-if="globalPage==='picker'" class="project-picker"><h1>{{sectionName}}</h1><p>Выберите проект, с которым хотите работать.</p><div class="picker-grid"><button v-for="w in eligibleProjects" :key="w.id" class="box project-choice" @click="chooseProject(w)"><span class="symbol"><Ic n="folder"/></span><b>{{w.name}}</b><Ic n="right"/></button></div><p v-if="!eligibleProjects.length">Нет доступных проектов.</p></section>
     <Planner ref="controller" @route="route" @tab="sectionName=$event"
       v-else-if="opened"

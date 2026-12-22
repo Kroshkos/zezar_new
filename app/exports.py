@@ -11,7 +11,8 @@ from sqlalchemy import or_, select
 from weasyprint import HTML
 
 from .access import Auth, check, one
-from .domain import amount
+from .domain import COST, activity_budget, amount
+from .harada_acl import clean
 from .plans import P, Plan
 from .schema_001 import account, ws
 from .schema_005 import issue, plan
@@ -24,6 +25,36 @@ router = APIRouter(tags=["И4 · Экспорт и поиск"])
 def document(p):
     check("export" in p.rights)
     s = redact(capture(p), p.money)
+    if clean() and p.money:
+        roll = activity_budget(s["items"])
+        s["budget"] = {
+            "planned": roll["planned"],
+            "actual": roll["actual"],
+            "rollups": [
+                {
+                    "id": x["id"],
+                    "name": x["name"],
+                    "kind": x["kind"],
+                    **roll["items"][x["id"]],
+                }
+                for x in s["items"]
+            ],
+            "legacy_excluded": [
+                dict(
+                    id=x["id"],
+                    name=x["name"],
+                    kind=x["kind"],
+                    planned=amount(x, "cost_plan"),
+                    actual=amount(x, "cost_fact"),
+                    purchases=x.get("purchases") or [],
+                )
+                for x in roll["legacy"]
+            ],
+        }
+        for x in s["items"]:
+            if x["kind"] != "activity":
+                for k in COST:
+                    x.pop(k, None)
     for rows, key, name in (
         (s["items"], "assignee_id", "assignee_name"),
         (s["issues"], "owner_id", "owner_name"),
@@ -73,8 +104,59 @@ def xlsx(docs):
     cell(risks, ["План", "ID", "Риск", "Важность", "Статус", "Владелец"])
     cell(edges, ["План", "Тип", "От", "К"])
     cost = None
+    rollups = None
+    legacy = None
     for d in docs:
         title = d["plan"]["name"]
+        if "budget" in d:
+            if rollups is None:
+                rollups = book.create_sheet("Накопительная смета")
+                cell(rollups, ["Проект", "Элемент", "Тип", "План коп.", "Факт коп."])
+            cell(
+                rollups,
+                [
+                    title,
+                    "Итого проекта",
+                    "project",
+                    d["budget"]["planned"],
+                    d["budget"]["actual"],
+                ],
+            )
+            for x in d["budget"]["rollups"]:
+                if x["kind"] in ("subgoal", "task"):
+                    cell(
+                        rollups,
+                        [title, x["name"], x["kind"], x["planned"], x["actual"]],
+                    )
+            if d["budget"]["legacy_excluded"]:
+                if legacy is None:
+                    legacy = book.create_sheet("Старые суммы вне итогов")
+                    cell(
+                        legacy,
+                        [
+                            "Проект",
+                            "Элемент",
+                            "Тип",
+                            "План коп.",
+                            "Факт коп.",
+                            "Позиции",
+                        ],
+                    )
+                for x in d["budget"]["legacy_excluded"]:
+                    cell(
+                        legacy,
+                        [
+                            title,
+                            x["name"],
+                            x["kind"],
+                            x["planned"],
+                            x["actual"],
+                            "; ".join(
+                                r["name"] + " — " + rubles(r["amount"])
+                                for r in x["purchases"]
+                            ),
+                        ],
+                    )
         for x in d["items"]:
             cell(
                 tree,
@@ -191,9 +273,30 @@ def pdf(d):
             + "".join(
                 f"<tr><td>{e(x['name'])}<br>{e('; '.join(r['name'] + ' — ' + rubles(r['amount']) + ' руб.' for r in (x.get('purchases') or [])))}</td><td>{amount(x, 'cost_plan')}</td><td>{amount(x, 'cost_fact')}</td></tr>"
                 for x in d["items"]
+                if "cost_plan" in x
             )
             + "</table>"
         )
+    if "budget" in d:
+        b = d["budget"]
+        html += (
+            f"<h2>Накопительная смета (копейки)</h2><p>Итого проекта: {b['planned']} · факт: {b['actual']}</p><table><tr><th>Уровень</th><th>План</th><th>Факт</th></tr>"
+            + "".join(
+                f"<tr><td>{e(x['name'])}</td><td>{x['planned']}</td><td>{x['actual']}</td></tr>"
+                for x in b["rollups"]
+                if x["kind"] in ("task", "subgoal")
+            )
+            + "</table>"
+        )
+        if b["legacy_excluded"]:
+            html += (
+                "<h2>Старые суммы, исключённые из итогов</h2><ul>"
+                + "".join(
+                    f"<li>{e(x['name'])}: {x['planned']} коп. · факт {x['actual']} коп. · {e('; '.join(r['name'] + ' — ' + rubles(r['amount']) + ' руб.' for r in x['purchases']))}</li>"
+                    for x in b["legacy_excluded"]
+                )
+                + "</ul>"
+            )
     return HTML(
         string='<html lang="ru"><meta charset="utf-8"><style>@page{size:A4;margin:18mm}body{font-family:DejaVu Sans,sans-serif;font-size:10pt}h1{color:#174c42}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{padding:5px;border-bottom:1px solid #c9d4ce;overflow-wrap:anywhere}tr{break-inside:avoid}.track{background:#e2eee7;width:100%;height:8px}.bar{height:8px;background:#174c42}</style>'
         + html

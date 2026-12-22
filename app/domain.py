@@ -111,3 +111,34 @@ def health(nodes, edges, issues, links):
 
 def amount(x, key):
     return x[key] * (x["recurrence_count"] if x["cost_type"] == "recurring" else 1)
+
+
+def activity_budget(rows):
+    """Authoritative roll-ups; only activities contribute, once per ancestor."""
+    nodes = {x["id"]: x for x in rows}
+    totals = {k: {"planned": 0, "actual": 0} for k in nodes}
+    legacy = []
+    for x in nodes.values():
+        if x["kind"] != "activity":
+            if x.get("cost_plan") or x.get("cost_fact") or x.get("purchases"):
+                legacy.append(x)
+            continue
+        planned = amount(x, "cost_plan")
+        actual = amount(x, "cost_fact")
+        cursor = x["id"]
+        seen = set()
+        while cursor in nodes and cursor not in seen:
+            seen.add(cursor)
+            totals[cursor]["planned"] += planned
+            totals[cursor]["actual"] += actual
+            cursor = nodes[cursor]["parent_id"]
+    return {
+        "items": totals,
+        "planned": sum(
+            amount(x, "cost_plan") for x in nodes.values() if x["kind"] == "activity"
+        ),
+        "actual": sum(
+            amount(x, "cost_fact") for x in nodes.values() if x["kind"] == "activity"
+        ),
+        "legacy": legacy,
+    }

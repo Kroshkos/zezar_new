@@ -1,0 +1,11 @@
+✔ all visible map, selected direction, project, task and hidden ancestor (1.163966ms)
+✔ tasks scope activities, milestones, board cards and Gantt rows (0.914532ms)
+✔ risk and roster retain project-wide entries, then narrow to linked and assigned (0.423225ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 240.016722

@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from . import events
 from .access import Page, check, now, one
-from .domain import COST, PARENT, amount
+from .domain import COST, PARENT, activity_budget, amount
 from .orgs import Name, Version
 from .plans import P
 from .schema_001 import account, uid
@@ -213,6 +213,11 @@ def restore(p, s):
     from .harada_acl import clean
 
     if clean():
+        check(
+            not activity_budget(s["items"])["legacy"],
+            409,
+            "Снимок содержит старые сметы вне мероприятий; восстановление нарушит перенос сметы",
+        )
         # A snapshot must never create, delete or rename map-bound entities.
         live = p.nodes()
         fields = ("id", "kind", "name", "parent_id", "slot", "start", "end")
@@ -352,6 +357,8 @@ def baseline_fields(p, response):
 def budget_baseline(p, out):
     s = current_baseline(p)
     if s:
+        # Baseline was approved with its then-current cost model. After 011, live
+        # budget is normalized, while historical approved totals stay identical.
         out["baseline"] = sum(amount(x, "cost_plan") for x in s["items"])
         out["delta"] = out["actual"] - out["baseline"]
     return out

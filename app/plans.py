@@ -12,7 +12,17 @@ from sqlalchemy import or_, select
 from . import contracts as dto
 from . import events
 from .access import Auth, Page, check, now, one
-from .domain import COST, DATES, PARENT, amount, followers, graph, health, progress
+from .domain import (
+    COST,
+    DATES,
+    PARENT,
+    activity_budget,
+    amount,
+    followers,
+    graph,
+    health,
+    progress,
+)
 from .harada_acl import clean
 from .orgs import Version
 from .schema_001 import account, member, uid
@@ -135,7 +145,9 @@ class Plan:
 
     def public(self, row):
         hidden = {"deleted_at", "author_id"}
-        if not self.money:
+        if not self.money or (
+            clean() and row.get("kind") in ("task", "subgoal", "milestone")
+        ):
             hidden |= COST
         return {k: v for k, v in row.items() if k not in hidden}
 
@@ -285,6 +297,11 @@ class Plan:
                 )
         if COST.intersection(data):
             self.write("budget")
+            check(
+                not clean() or x["kind"] == "activity",
+                422,
+                "Смета задаётся только для мероприятий; остальные уровни рассчитываются автоматически",
+            )
             if x.get("purchases") is not None:
                 check(
                     x["cost_plan"] == sum(r["amount"] for r in x["purchases"]),
@@ -366,7 +383,7 @@ _details_lock = Lock()
 
 @router.get("/plans/{plan_id}")
 def detail(p=P):
-    key = (p.c.tid, p.w.id, p.p.id, p.p.revision, p.p.version, p.money)
+    key = (p.c.tid, p.w.id, p.p.id, p.p.revision, p.p.version, p.money, clean())
     with _details_lock:
         cached = _details.get(key)
         if cached is not None:
@@ -377,15 +394,31 @@ def detail(p=P):
     total, scores = progress(p.c.tid, p.p.id, p.p.revision, tree)
     from .versions import baseline_fields
 
+    public_items = [dict(p.public(x), progress=scores[x.id]) for x in nodes.values()]
+    budget_summary = {}
+    if clean() and p.money:
+        roll = activity_budget(nodes.values())
+        for x in public_items:
+            sums = roll["items"][x["id"]]
+            x["budget_planned"] = sums["planned"]
+            x["budget_actual"] = sums["actual"]
+            if x["kind"] != "activity":
+                # Raw historical values are not the current budget; expose separately.
+                for field in COST:
+                    x.pop(field, None)
+        budget_summary = {
+            "budget_planned": roll["planned"],
+            "budget_actual": roll["actual"],
+            "budget_legacy_count": len(roll["legacy"]),
+        }
     response = JSONResponse(
         baseline_fields(
             p,
             dict(
                 **p.public(p.p),
                 progress=total,
-                items=[
-                    dict(p.public(x), progress=scores[x.id]) for x in nodes.values()
-                ],
+                items=public_items,
+                **budget_summary,
                 dependencies=[p.public(x) for x in p.rows(dep)],
                 coverage=[p.public(x) for x in p.rows(cover)],
             ),
@@ -428,6 +461,40 @@ def inspect_plan(p=P):
 @router.get("/plans/{plan_id}/budget")
 def budget(p=P):
     check(p.money)
+    if clean():
+        nodes = p.rows(item)
+        roll = activity_budget(nodes)
+        from .versions import budget_baseline
+
+        return budget_baseline(
+            p,
+            {
+                "items": [
+                    dict(
+                        id=x.id,
+                        name=x.name,
+                        kind=x.kind,
+                        parent_id=x.parent_id,
+                        purchases=(x.purchases or []) if x.kind == "activity" else [],
+                        **roll["items"][x.id],
+                    )
+                    for x in nodes
+                ],
+                "planned": roll["planned"],
+                "actual": roll["actual"],
+                "legacy": [
+                    dict(
+                        id=x.id,
+                        name=x.name,
+                        kind=x.kind,
+                        planned=amount(x, "cost_plan"),
+                        actual=amount(x, "cost_fact"),
+                        purchases=x.purchases or [],
+                    )
+                    for x in roll["legacy"]
+                ],
+            },
+        )
     rows = [
         dict(
             id=x.id,

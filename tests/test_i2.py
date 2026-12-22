@@ -348,7 +348,7 @@ def test_real_upgrade(tmp_path):
         assert db.execute("SELECT name FROM workspace").fetchone()[0] == "Пространство"
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         assert (
-            db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "010"
+            db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "011"
         )
         assert db.execute("SELECT count(*) FROM plan_item").fetchone()[0] == 0
 

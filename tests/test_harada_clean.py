@@ -405,7 +405,7 @@ def test_clean_009_upgrade_preserves_existing_cost(tmp_path):
     )
     with sqlite3.connect(file) as db:
         assert db.execute("select version_num from alembic_version").fetchone() == (
-            "010",
+            "011",
         )
         assert db.execute(
             "select name,cost_plan,purchases from plan_item where id='i'"
@@ -414,3 +414,258 @@ def test_clean_009_upgrade_preserves_existing_cost(tmp_path):
             "Existing clean",
         )
         assert not db.execute("pragma foreign_key_check").fetchall()
+
+
+@pytest.mark.iso
+@pytest.mark.api
+def test_activity_only_rollup_across_map_and_exports(model):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from app.schema_010 import item
+
+    op, a, u, b, root, d1, p1, p2, t1, t2, link, other, *_ = model
+    url = "plans/" + link["plan_id"]
+    url2 = "plans/" + other["plan_id"]
+    first = add(
+        u, url, "activity", link["item_id"], None, cost_plan=10000, cost_fact=8000
+    )
+    second = add(
+        u,
+        url,
+        "activity",
+        link["item_id"],
+        None,
+        cost_plan=20000,
+        cost_fact=10000,
+        cost_type="recurring",
+        recurrence_period="month",
+        recurrence_count=3,
+    )
+    milestone = add(u, url, "milestone", first["id"], None)
+    add(a, url2, "activity", other["item_id"], None, cost_plan=90000, cost_fact=50000)
+    # Historical data from Clean 2 is retained, but does not contribute to current rollups.
+    with engine.begin() as db:
+        db.execute(
+            item.update()
+            .where(item.c.id == link["item_id"])
+            .values(
+                cost_plan=999999,
+                cost_fact=777,
+                purchases=[{"name": "Старая закупка", "amount": 999999}],
+            )
+        )
+        db.execute(
+            item.update().where(item.c.id == milestone["id"]).values(cost_plan=333333)
+        )
+    cur = ok(u.get(url))
+    byid = {x["id"]: x for x in cur["items"]}
+    assert cur["budget_planned"] == 70000 and cur["budget_actual"] == 38000
+    assert byid[link["item_id"]]["budget_planned"] == 70000
+    assert byid[second["id"]]["budget_planned"] == 60000
+    assert "cost_plan" not in byid[link["item_id"]]
+    assert (
+        byid[milestone["id"]]["budget_planned"] == 0
+        and "purchases" not in byid[milestone["id"]]
+    )
+    budget = ok(u.get(url + "/budget"))
+    assert budget["planned"] == 70000 and budget["actual"] == 38000
+    assert {x["id"] for x in budget["legacy"]} == {link["item_id"], milestone["id"]}
+    assert (
+        u.patch(
+            url + "/items/" + link["item_id"],
+            json={"version": byid[link["item_id"]]["version"], "cost_plan": 10},
+        ).status_code
+        == 422
+    )
+    assert (
+        u.patch(
+            url + "/items/" + milestone["id"],
+            json={
+                "version": byid[milestone["id"]]["version"],
+                "purchases": [{"name": "x", "amount": 5}],
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        u.post(
+            url + "/items",
+            json={
+                "kind": "milestone",
+                "name": "New",
+                "parent_id": first["id"],
+                "milestone_type": "final",
+                "cost_plan": 1,
+            },
+        ).status_code
+        == 422
+    )
+    tree = {n["id"]: n for n in ok(a.get("harada/tree/" + root))["nodes"]}
+    assert tree[root]["budget"] == {"planned": 160000, "actual": 88000, "projects": 2}
+    assert tree[d1]["budget"]["planned"] == 70000
+    assert tree[t1]["budget"]["planned"] == 70000
+    sub = {n["id"]: n for n in ok(u.get("harada/tree/" + d1))["nodes"]}
+    assert root not in sub and p2 not in sub and sub[p1]["budget"]["planned"] == 70000
+    assert all("budget" not in n for n in ok(b.get("harada/tree/" + p1))["nodes"])
+    assert "budget_planned" not in ok(b.get(url))
+    assert all("budget_planned" not in n for n in ok(b.get(url))["items"])
+    assert b.get(url + "/budget").status_code == 403
+    export = ok(u.get(url + "/export.json"))
+    assert export["budget"]["planned"] == 70000
+    assert all("cost_plan" not in x for x in export["items"] if x["kind"] != "activity")
+    book = load_workbook(BytesIO(u.get(url + "/export.xlsx").content))
+    assert "Накопительная смета" in book.sheetnames
+    assert "Старые суммы вне итогов" in book.sheetnames
+    assert u.get(url + "/export.pdf").is_success
+    # The history stays intact; reading totals does not rewrite prior costs.
+    with engine.connect() as db:
+        assert (
+            db.scalar(select(item.c.cost_plan).where(item.c.id == link["item_id"]))
+            == 999999
+        )
+
+
+@pytest.mark.dr
+@pytest.mark.api
+def test_011_moves_task_milestone_project_cost_without_double_count(model, tmp_path):
+    from app.legacy_budget_migration import TASK_NAME, migrate
+    from app.schema_005 import plan
+    from app.schema_010 import item
+
+    op, a, u, b, root, d1, p1, p2, t1, t2, link, other, *_ = model
+    pid = link["plan_id"]
+    url = "plans/" + pid
+    activity = add(u, url, "activity", link["item_id"], None, cost_plan=1000)
+    milestone = add(u, url, "milestone", activity["id"], None)
+    sub = next(x for x in ok(u.get(url))["items"] if x["kind"] == "subgoal")
+    source_costs = {link["item_id"]: 10000, milestone["id"]: 20000, sub["id"]: 30000}
+    with engine.begin() as db:
+        for sid, cost in source_costs.items():
+            db.execute(
+                item.update()
+                .where(item.c.tenant_id == "a", item.c.plan_id == pid, item.c.id == sid)
+                .values(
+                    cost_plan=cost,
+                    purchases=[{"name": "Old " + sid, "amount": cost}],
+                    cost_fact=123,
+                )
+            )
+        # Enabled Kanban is preserved. New generated activities start in planned.
+        db.execute(
+            plan.update()
+            .where(plan.c.id == pid, plan.c.tenant_id == "a")
+            .values(kanban_enabled=True)
+        )
+    with engine.begin() as db:
+        db.execute(
+            item.update().where(item.c.id == other["item_id"]).values(cost_plan=40000)
+        )
+        db.execute(
+            plan.update()
+            .where(plan.c.id == other["plan_id"])
+            .values(status="blocked", kanban_enabled=True)
+        )
+    # Run real 010→011 command against a copy of the current schema before testing
+    # the same transformation directly in the fixture DB.
+    copy = tmp_path / "clean010.sqlite"
+    with (
+        sqlite3.connect(engine.url.database) as original,
+        sqlite3.connect(copy) as target,
+    ):
+        original.backup(target)
+        target.execute("update alembic_version set version_num='010'")
+        target.commit()
+    env = dict(
+        os.environ,
+        CAESAR_HARADA_ONLY="true",
+        DATABASE_URL="sqlite:///" + str(copy),
+        DATA_DIR=str(tmp_path),
+    )
+    subprocess.run(
+        [sys.executable, "-m", "app.start"], env=env, check=True, capture_output=True
+    )
+    subprocess.run(
+        [sys.executable, "-m", "app.start"], env=env, check=True, capture_output=True
+    )
+    with sqlite3.connect(copy) as db:
+        assert db.execute("select version_num from alembic_version").fetchone() == (
+            "011",
+        )
+        assert db.execute(
+            "select count(*) from plan_item where plan_id=? and kind='activity'", (pid,)
+        ).fetchone() == (4,)
+        assert db.execute(
+            "select sum(cost_plan) from plan_item where plan_id=? and kind='activity'",
+            (pid,),
+        ).fetchone() == (61000,)
+        assert db.execute(
+            "select sum(cost_plan) from plan_item where plan_id=? and kind!='activity'",
+            (pid,),
+        ).fetchone() == (0,)
+        assert db.execute(
+            "select count(*) from activity where plan_id=? and action='budget.migrate' and restricted=1",
+            (pid,),
+        ).fetchone() == (3,)
+        assert not db.execute("pragma foreign_key_check").fetchall()
+    with engine.begin() as db:
+        assert migrate(db) == 4
+        assert migrate(db) == 0
+        generated = (
+            db.execute(
+                select(item).where(
+                    item.c.plan_id == pid,
+                    item.c.kind == "activity",
+                    item.c.author_id == "migration:011",
+                )
+            )
+            .mappings()
+            .all()
+        )
+        assert len(generated) == 3 and all(
+            r.kanban_stage == "planned" and r.assignee_id is None and r.start is None
+            for r in generated
+        )
+        assert sorted(r.cost_plan for r in generated) == [10000, 20000, 30000]
+        assert sum(r.cost_fact for r in generated) == 369
+        assert all(r.purchases[0]["amount"] == r.cost_plan for r in generated)
+        newtask = (
+            db.execute(
+                select(item).where(
+                    item.c.plan_id == pid,
+                    item.c.kind == "task",
+                    item.c.name == TASK_NAME,
+                )
+            )
+            .mappings()
+            .one()
+        )
+        assert sorted(r.parent_id for r in generated).count(link["item_id"]) == 2
+        assert (
+            next(r for r in generated if r.cost_plan == 30000).parent_id == newtask.id
+        )
+        assert db.scalar(select(plan.c.kanban_enabled).where(plan.c.id == pid))
+        assert (
+            db.scalar(select(plan.c.status).where(plan.c.id == other["plan_id"]))
+            == "blocked"
+        )
+        assert (
+            db.scalar(
+                select(item.c.cost_plan).where(
+                    item.c.plan_id == other["plan_id"], item.c.kind == "activity"
+                )
+            )
+            == 40000
+        )
+    # Use budget API (not cached plan detail) to verify the normalized total.
+    budget = ok(u.get(url + "/budget"))
+    assert (
+        budget["planned"] == 61000 and budget["actual"] == 369 and not budget["legacy"]
+    )
+    tree = {n["id"]: n for n in ok(u.get("harada/tree/" + d1))["nodes"]}
+    assert tree[p1]["budget"]["planned"] == 61000
+    assert any(
+        n["title"] == TASK_NAME and n["budget"]["planned"] == 30000
+        for n in tree.values()
+    )

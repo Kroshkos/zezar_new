@@ -34,6 +34,7 @@ const props = defineProps<{
   initialItem?:string;
   editorOnly?:boolean;
   initialAdd?:string;
+  initialRisk?:string;
   uid:string;
   orgRole:string;
   timezone:string;
@@ -340,6 +341,7 @@ onMounted(() =>
       if(props.initialTab&&tabs.value.includes(props.initialTab)) tab.value=props.initialTab;
       else if(lead.value)tab.value="Обзор плана";
       await load(props.initial);
+      if(props.initialRisk&&plan.value){const r=issues.value.find(i=>i.id===props.initialRisk);if(r)openIssue(r);else if(props.initialRisk==="new"&&can("issues"))risk.value={name:"",severity:"medium",owner_id:null};}
       if(props.haradaClean&&props.initialItem&&get(props.initialItem)){focus(props.initialItem,false);tab.value="Дерево";showDrawer();if(props.initialAdd)add(props.initialAdd,props.initialItem)}
     }
   }),
@@ -897,7 +899,8 @@ function remove(x: Row, url: string) {
               ><button>Сохранить покрытие</button>
             </form>
           </details>
-          <details :open="props.haradaClean" v-if="has('budget:read')">
+          <details open v-if="props.haradaClean&&has('budget:read')&&node.kind!=='activity'"><summary>Накопительная смета</summary><p>План: {{rub(node.budget_planned||0)}} · Факт: {{rub(node.budget_actual||0)}}</p><small>Смета рассчитывается из мероприятий. Вехи не имеют собственной сметы.</small></details>
+          <details :open="props.haradaClean" v-if="has('budget:read')&&(!props.haradaClean||node.kind==='activity')">
             <summary>Смета элемента</summary>
             <div v-if="!canItem('budget')"><p v-for="(r,i) in (node.purchases||[])" :key="i">{{r.name}} — {{rub(r.amount)}}</p><p>План: {{rub(node.cost_plan)}} · Факт: {{rub(node.cost_fact)}}</p></div>
             <form v-else @submit.prevent="save(costs)">
@@ -944,7 +947,7 @@ function remove(x: Row, url: string) {
                 'status',
                 'assignee_id',
                 ...dates,
-                ...(has('budget:read') ? costs : []),
+                ...(has('budget:read')&&(!props.haradaClean||node.kind==='activity') ? costs : []),
               ]"
               :key="field"
               @click="discussion?.discuss('item', node.id, node.name, field)"
@@ -1023,6 +1026,7 @@ function remove(x: Row, url: string) {
       </section>
       <section v-if="tab === 'Смета' && budget && has('budget:read')">
         <h2>Смета</h2>
+        <p v-if="budget.legacy?.length" class="warn">Старые суммы вне мероприятий исключены из итогов. <span v-for="x in budget.legacy" :key="x.id">{{x.name}}: {{rub(x.planned)}} (факт {{rub(x.actual)}}); </span></p>
         <p v-if="budget.baseline !== undefined">
           Baseline {{ rub(budget.baseline) }} · отклонение факт
           {{ rub(budget.delta) }}

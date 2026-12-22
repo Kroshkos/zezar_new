@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -34,11 +35,13 @@ def seed():
     engine.dispose()
     clean = Path(tmp.name) / "clean"
     file = Path(tmp.name) / "test.sqlite"
+    # Use SQLite's backup API rather than replacing the database/WAL files
+    # underneath open connections (TestClient background threads).
     if not clean.exists():
-        clean.write_bytes(file.read_bytes())
-    for suffix in ("-wal", "-shm"):
-        Path(str(file) + suffix).unlink(missing_ok=True)
-    file.write_bytes(clean.read_bytes())
+        with sqlite3.connect(file) as source, sqlite3.connect(clean) as snapshot:
+            source.backup(snapshot)
+    with sqlite3.connect(clean) as snapshot, sqlite3.connect(file) as target:
+        snapshot.backup(target)
     with engine.begin() as db:
         for x in ["a", "b", "u", "p", "o"]:
             db.execute(
