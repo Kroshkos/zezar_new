@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from test_i2 import add, ok
 from test_i5 import day, enable, row, submit
 
@@ -18,6 +18,8 @@ from app.schema_008 import node
 @pytest.fixture
 def model(client, monkeypatch):
     monkeypatch.setenv("CAESAR_HARADA_ONLY", "true")
+    with engine.begin() as db:
+        db.execute(text("UPDATE deployment_edition SET name='harada-clean'"))
     op = client("o")
     root = ok(op.post("harada/roots", json={"title": "Head root", "year": 2027}))["id"]
 
@@ -282,3 +284,133 @@ def test_own_activity_and_revoke_guard(model):
         url + "/items/" + r["id"],
         json={"version": r["version"], "name": "Mine updated"},
     ).is_success
+
+
+@pytest.mark.api
+@pytest.mark.iso
+def test_purchase_lines_sum_and_budget_privacy(model):
+    op, a, u, b, root, d1, p1, p2, t1, t2, link, other, *_ = model
+    url = "plans/" + link["plan_id"]
+    act = add(u, url, "activity", link["item_id"], None, assignee_id="b")
+    path = url + "/items/" + act["id"]
+    purchases = [
+        {"name": "Кабель закрытая смета", "amount": 125050},
+        {"name": "Монтаж", "amount": 199950},
+    ]
+    saved = ok(u.patch(path, json={"version": act["version"], "purchases": purchases}))
+    assert saved["cost_plan"] == 325000 and saved["purchases"] == purchases
+    assert (
+        u.patch(path, json={"version": act["version"], "purchases": []}).status_code
+        == 409
+    )
+    assert (
+        u.patch(path, json={"version": saved["version"], "cost_plan": 1}).status_code
+        == 422
+    )
+    assert (
+        u.patch(
+            path,
+            json={
+                "version": saved["version"],
+                "purchases": [{"name": " ", "amount": 10}],
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        b.patch(path, json={"version": saved["version"], "purchases": []}).status_code
+        == 403
+    )
+    detail = ok(b.get(url))
+    assert "purchases" not in next(x for x in detail["items"] if x["id"] == act["id"])
+    assert "Кабель" not in str(detail)
+    assert b.get(url + "/budget").status_code == 403
+    assert ok(u.get(url + "/budget"))["planned"] == 325000
+    assert "Кабель" in u.get(url + "/export.json").text
+    assert "Кабель" not in b.get(url + "/export.json").text
+    assert (
+        "Кабель"
+        not in b.get("workspaces/" + link["workspace_id"] + "/search?q=Кабель").text
+    )
+    cleared = ok(u.patch(path, json={"version": saved["version"], "purchases": []}))
+    assert cleared["cost_plan"] == 0 and cleared["purchases"] == []
+
+
+@pytest.mark.dr
+def test_clean_009_upgrade_preserves_existing_cost(tmp_path):
+    from sqlalchemy import create_engine
+
+    from app.schema_001 import account, tenant, ws
+    from app.schema_005 import item, plan
+
+    file = tmp_path / "clean009.sqlite"
+    env = dict(
+        os.environ,
+        CAESAR_HARADA_ONLY="true",
+        DATABASE_URL="sqlite:///" + str(file),
+        DATA_DIR=str(tmp_path),
+    )
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "009"],
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    e = create_engine(env["DATABASE_URL"])
+    with e.begin() as db:
+        db.execute(
+            account.insert().values(
+                id="a",
+                email="a@test",
+                display_name="a",
+                yandex_sub="a",
+                status="active",
+                operator=False,
+            )
+        )
+        db.execute(tenant.insert().values(id="t", tenant_id="t", name="Existing clean"))
+        db.execute(
+            ws.insert().values(
+                id="w",
+                tenant_id="t",
+                name="Existing project",
+                type="project",
+                created_by="a",
+            )
+        )
+        db.execute(
+            plan.insert().values(
+                id="p",
+                tenant_id="t",
+                workspace_id="w",
+                name="Existing plan",
+                author_id="a",
+            )
+        )
+        db.execute(
+            item.insert().values(
+                id="i",
+                tenant_id="t",
+                plan_id="p",
+                author_id="a",
+                kind="subgoal",
+                name="Existing item",
+                slot=0,
+                cost_plan=123456,
+            )
+        )
+    e.dispose()
+    subprocess.run(
+        [sys.executable, "-m", "app.start"], env=env, check=True, capture_output=True
+    )
+    with sqlite3.connect(file) as db:
+        assert db.execute("select version_num from alembic_version").fetchone() == (
+            "010",
+        )
+        assert db.execute(
+            "select name,cost_plan,purchases from plan_item where id='i'"
+        ).fetchone() == ("Existing item", 123456, None)
+        assert db.execute("select name from tenant where id='t'").fetchone() == (
+            "Existing clean",
+        )
+        assert not db.execute("pragma foreign_key_check").fetchall()

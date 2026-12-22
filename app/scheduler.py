@@ -17,7 +17,8 @@ from .domain import progress
 from .kanban_rules import automatic, next_tick
 from .schema_001 import account, audit, tenant, ws
 from .schema_003 import activity, notice
-from .schema_005 import item, plan
+from .schema_005 import plan
+from .schema_010 import item
 
 
 class Outbox:

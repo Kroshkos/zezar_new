@@ -7,6 +7,10 @@ const menu=ref(false), initialCard=ref("");
 import Operations from "./Operations.vue";
 import LocalAccounts from "./LocalAccounts.vue";
 import Harada from "./Harada.vue";
+import Portfolio from "./Portfolio.vue";
+const portfolio=ref<InstanceType<typeof Portfolio>>(), mapView=ref<InstanceType<typeof Harada>>();
+const globalPage=ref(""), sectionName=ref("");
+const sections=[["Обзор плана","chart"],["Дерево","tree"],["Канбан","board"],["Задачи и проблемы","grid"],["Диаграмма Ганта","calendar"],["Риски","alert"],["Смета","wallet"],["Команда","users"],["Мои мероприятия","check"]];
 const haradaEnabled=ref(false), haradaOpen=ref(false), haradaClean=ref(false), initialItem=ref("");
 import AcceptanceQueue from "./AcceptanceQueue.vue";
 import Bell from "./Bell.vue";
@@ -36,7 +40,7 @@ function constrain(e:KeyboardEvent){
  }
 }
 function selectOrg(){menu.value=false;nextTick(()=>documentOrg.value?.focus())}
-async function allowed(){return !controller.value||await controller.value.leave()}
+async function allowed(){return (!controller.value||await controller.value.leave())&&(!portfolio.value||await portfolio.value.leave())&&(!mapView.value||mapView.value.leave())}
 let current=location.pathname+location.search
 let restoring=false
 function route(pid="",tab="",replace=false){
@@ -52,17 +56,32 @@ function route(pid="",tab="",replace=false){
  current=url
 }
 function enter(space:Space,pid="",tab="",card="",item=""){
- haradaOpen.value=false;initialItem.value=item;
+ globalPage.value="";sectionName.value=tab;haradaOpen.value=false;initialItem.value=item;
  menu.value=false;initial.value=pid;initialTab.value=tab;initialCard.value=card;opened.value=space
  route(pid,tab)
 }
 function reset(){
- opened.value=undefined;initial.value="";initialTab.value="";initialCard.value="";menu.value=false
+ globalPage.value="";sectionName.value="";opened.value=undefined;initial.value="";initialTab.value="";initialCard.value="";menu.value=false
 }
 async function openExecution(id:string){
  await run(async()=>{const link=await api("harada/nodes/"+id+"/execution");const space=await api("workspaces/"+link.workspace_id);enter(space,link.plan_id,link.item_id?"Дерево":"Обзор плана","",link.item_id||"");});
 }
 async function leaveExecution(){await home(true);if(haradaClean.value)haradaOpen.value=true;}
+const availableSections=computed(()=>sections.filter(([t])=>t==="Смета"?spaces.value.some(w=>w.permissions.includes("budget:read"))||!!user.value?.operator:t==="Обзор плана"?spaces.value.some(w=>w.permissions.includes("members:write"))||!!user.value?.operator:true));
+const eligibleProjects=computed(()=>spaces.value.filter(w=>sectionName.value==="Смета"?w.permissions.includes("budget:read"):sectionName.value==="Обзор плана"?w.permissions.includes("members:write"):true));
+async function chooseSection(t:string){
+ if(!await allowed())return;
+ if(haradaOpen.value&&org.value)await run(async()=>{spaces.value=await all("workspaces")});
+ if(t==="Карта"){reset();haradaOpen.value=true;route();return}
+ if(t==="Настройки"){reset();haradaOpen.value=false;route();return}
+ if(t==="Дерево"){reset();haradaOpen.value=false;globalPage.value="portfolio";sectionName.value=t;route();return}
+ if(opened.value&&controller.value&&eligibleFor(opened.value,t)){controller.value.navigate(t);sectionName.value=t;return}
+ reset();haradaOpen.value=false;globalPage.value="picker";sectionName.value=t;route();await run(async()=>{spaces.value=await all("workspaces")});
+}
+function eligibleFor(w:Space,t:string){return t==="Смета"?w.permissions.includes("budget:read"):t==="Обзор плана"?w.permissions.includes("members:write"):true}
+async function chooseProject(w:Space){await run(async()=>{const plans=await all("workspaces/"+w.id+"/plans");const p=plans[0];if(!p)throw new Error("У проекта пока нет исполнительного плана");enter(w,p.id,sectionName.value)})}
+async function pickAnother(){if(!await allowed())return;const t=sectionName.value;reset();sectionName.value=t;globalPage.value="picker";haradaOpen.value=false;route();}
+
 async function home(force=false){
  if(!force&&!await allowed())return
  reset();route();await run(load)
@@ -197,7 +216,7 @@ async function all(path: string) {
 }
 async function load() {
   org.value = undefined;
-  haradaEnabled.value=false;haradaOpen.value=false;
+  haradaEnabled.value=false;haradaOpen.value=false;globalPage.value="";sectionName.value="";
   spaces.value = [];
   pending.value = [];
   inviteLink.value = "";
@@ -238,7 +257,7 @@ async function load() {
       if (match) {
         opened.value = match;
         initial.value = incoming.get("plan") || "";
-        initialTab.value=incoming.get("tab")||"";
+        initialTab.value=incoming.get("tab")||"";sectionName.value=initialTab.value;
       }
       route(initial.value,initialTab.value,true)
     }else current=location.pathname+location.search
@@ -316,9 +335,13 @@ onMounted(() => {
 <button v-if="menu" class="shade" tabindex="-1" @click="dismissMenu" aria-label="Закрыть меню"></button>
 <aside ref="sidebar" v-if="user && !user.password_change_required" :class="{open:menu}" id="sidebar">
 <div class="brand row"><div class="seal"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M5 22C1 7 22-4 35 12l-4 4c-6-10-19-9-24 6zm5 2c1-14 17-17 22-4l-7 1-3 3 6 1-6 10-5-7v-8l-3 4 1 7-8 3z"/></svg></div>ЦЕЗАРЬ</div>
-<button class="space" @click="opened?home():selectOrg()"><Ic n="building"/><span class="col grow"><small>{{org?.name || 'Организация'}}</small><b>{{opened?.name || 'Пространства'}}</b></span><Ic n="down"/></button>
+<button class="space" @click="haradaClean?chooseSection('Настройки'):opened?home():selectOrg()"><Ic n="building"/><span class="col grow"><small>{{org?.name || 'Организация'}}</small><b>{{opened?.name || (haradaClean?'Рабочая область':'Пространства')}}</b></span><Ic n="down"/></button>
 <div id="projectnav"></div>
-<button v-if="haradaClean&&!haradaOpen&&haradaEnabled" class="sidebtn" @click="opened?leaveExecution():haradaOpen=true">Карта Харада</button>
+<nav v-if="haradaClean&&haradaEnabled" aria-label="Основное меню"><div class="group">Планирование</div>
+<button class="sidebtn" :class="{active:haradaOpen}" @click="chooseSection('Карта')"><Ic n="grid"/>Карта Харада</button>
+<button v-for="[t,icon] in availableSections" :key="t" class="sidebtn" :class="{active:!haradaOpen&&sectionName===t}" @click="chooseSection(t)"><Ic :n="icon"/>{{t==='Дерево'?'Мероприятия и вехи':t}}</button>
+<div class="group">Управление</div><button class="sidebtn" :class="{active:!haradaOpen&&!opened&&!globalPage}" @click="chooseSection('Настройки')"><Ic n="building"/>Настройки и организация</button>
+</nav>
 <template v-if="!opened&&!haradaOpen&&!haradaClean"><div class="group">Пространства</div>
 <button class="sidebtn" v-for="space in spaces" :key="space.id" @click="enter(space)"><Ic n="folder"/>{{space.name}}</button>
 <button class="sidebtn" @click="selectOrg"><Ic n="building"/>Выбрать организацию</button></template>
@@ -345,7 +368,7 @@ onMounted(() => {
 <main :inert="menu" :class="{guest:!user||user.password_change_required}">
 <div class="topbar" v-if="user&&!user.password_change_required">
 <div class="row"><button ref="menuTrigger" class="ic mobile" aria-label="Меню" aria-controls="sidebar" :aria-expanded="menu" @click="toggleMenu"><Ic n="menu"/></button>
-<button v-if="opened" class="hide" @click="home()">← Пространства</button><Ic v-if="opened" n="right" class="hide"/><span class="trail">{{opened?.name||org?.name||'Цезарь'}}</span></div>
+<button v-if="opened" class="hide" @click="haradaClean?pickAnother():home()">{{haradaClean?"Выбрать проект":"← Пространства"}}</button><Ic v-if="opened" n="right" class="hide"/><span class="trail">{{opened?.name||org?.name||'Цезарь'}}</span></div>
     <Bell
       v-if="user?.tenant_id && !user.impersonating"
       :key="user.tenant_id"
@@ -378,10 +401,12 @@ onMounted(() => {
       </form>
       <button @click="run(async()=>{await api('auth/logout','POST');goHome()})">Выйти</button>
     </section>
-    <Harada v-else-if="haradaOpen&&haradaEnabled" :api="api" :clean="haradaClean" @close="haradaOpen=false" @execution="openExecution"/>
-    <Planner ref="controller" @route="route"
+    <Harada ref="mapView" v-else-if="haradaOpen&&haradaEnabled" :api="api" :clean="haradaClean" @close="haradaOpen=false" @execution="openExecution"/>
+    <Portfolio v-else-if="globalPage==='portfolio'&&org" :key="org.id" ref="portfolio" :api="api" :spaces="spaces" :uid="user.id" :org-role="org.org_role" :timezone="org.timezone" :readonly="user.impersonating"/>
+    <section v-else-if="globalPage==='picker'" class="project-picker"><h1>{{sectionName}}</h1><p>Выберите проект, с которым хотите работать.</p><div class="picker-grid"><button v-for="w in eligibleProjects" :key="w.id" class="box project-choice" @click="chooseProject(w)"><span class="symbol"><Ic n="folder"/></span><b>{{w.name}}</b><Ic n="right"/></button></div><p v-if="!eligibleProjects.length">Нет доступных проектов.</p></section>
+    <Planner ref="controller" @route="route" @tab="sectionName=$event"
       v-else-if="opened"
-      :workspace="opened" :key="opened.id" :harada-clean="haradaClean" :initial-item="initialItem" :uid="user.id" :org-role="org?.org_role||''" :timezone="org?.timezone||'Europe/Moscow'" :initial-card="initialCard" @navigated="dismissMenu"
+      :workspace="opened" :key="opened.id+initial" :harada-clean="haradaClean" :initial-item="initialItem" :uid="user.id" :org-role="org?.org_role||''" :timezone="org?.timezone||'Europe/Moscow'" :initial-card="initialCard" @navigated="dismissMenu"
       :initial="initial"
       :initial-tab="initialTab"
       :api="api"

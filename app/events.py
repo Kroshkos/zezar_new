@@ -10,7 +10,8 @@ from .harada_acl import clean as clean_mode
 from .rights import calculator
 from .schema_001 import account, member, org, ws
 from .schema_003 import activity, notice, preferences
-from .schema_005 import item, plan
+from .schema_005 import plan
+from .schema_010 import item
 
 EVENTS = "assigned dependent_deadline_shifted edit_conflict mentioned status_changed invite_or_role_changed workspace_archived card_stage_changed card_overdue report_submitted acceptance_pending accepted rejected_rework plan_blocked plan_unblocked dilts_assigned dilts_submitted dilts_deadline_missed dilts_rerun".split()
 

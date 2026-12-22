@@ -6,8 +6,9 @@ import secrets
 from sqlalchemy import select
 
 from .schema_001 import account, member, org
-from .schema_005 import item, plan
+from .schema_005 import plan
 from .schema_006 import dilts_session, participant
+from .schema_010 import item
 
 LEVELS = (
     "environment",

@@ -32,11 +32,13 @@ const props = defineProps<{
   initialCard?: string;
   haradaClean?:boolean;
   initialItem?:string;
+  editorOnly?:boolean;
+  initialAdd?:string;
   uid:string;
   orgRole:string;
   timezone:string;
 }>();
-const emit = defineEmits(["close","navigated","route"]);
+const emit = defineEmits(["close","navigated","route","tab"]);
 const w = props.workspace,
   api = props.api,
   root = "workspaces/" + w.id;
@@ -95,8 +97,9 @@ const labels: Row = {
   end: "Окончание",
   fact_start: "Факт начала",
   fact_end: "Факт окончания",
-  cost_plan: "План, коп.",
-  cost_fact: "Факт, коп.",
+  purchases: "Позиции закупок",
+  cost_plan: "План, руб.",
+  cost_fact: "Факт, руб.",
   cost_type: "Тип затрат",
   recurrence_period: "Период",
   recurrence_count: "Повторения",
@@ -119,6 +122,7 @@ const types = ["subgoal", "task", "activity", "milestone"],
     "cost_type",
     "recurrence_period",
     "recurrence_count",
+    "purchases",
   ];
 const lead=computed(()=>props.readonly||!has("members:read")||props.orgRole==="operator"?"": ["org_admin","org_manager"].includes(props.orgRole)?props.orgRole:has("dilts:completion")?"ws_manager":"")
 const icons:Row={"Обзор плана":"chart","Дерево":"tree","Канбан":"board","Задачи и проблемы":"grid","Диаграмма Ганта":"calendar","Риски":"alert","Смета":"wallet","Команда":"users","Мои мероприятия":"check"}
@@ -130,13 +134,18 @@ const blockRef=ref<InstanceType<typeof BlockConsole>>()
 const baseline=ref<Row>({})
 const stale=ref<Record<string,Row>>({})
 const groups=[["name","milestone_type"],["status","reason"],["assignee_id"],dates,["depends_on"],["issue_ids"],costs]
+const clone=(x:Row):Row=>JSON.parse(JSON.stringify(x));
 const differs=(a:any,b:any)=>JSON.stringify(a??null)!==JSON.stringify(b??null)
 const pending=computed(()=>groups.filter(group=>group.some(k=>differs(draft.value[k],baseline.value[k]))))
 const changed=computed(()=>!!node.value&&pending.value.length>0)
+const expanded=ref(new Set<string>()), drawerOpen=ref(false)
+function toggle(id:string){const next=new Set(expanded.value);next.has(id)?next.delete(id):next.add(id);expanded.value=next}
+function closeDrawer(){if(!discard()||(idea.value?.name&&!confirm("Отбросить новый несохранённый элемент?")))return;idea.value=undefined;drawerOpen.value=false;if(props.editorOnly)emit("close")}
+function showDrawer(){drawerOpen.value=true;nextTick(()=>editor.value?.querySelector<HTMLElement>("input,button")?.focus())}
 function discard(){
  if(!changed.value)return true
  if(!confirm("Отбросить несохранённые правки элемента? Нажмите «Отмена», чтобы остаться в редакторе."))return false
- draft.value={...baseline.value};stale.value={}
+ draft.value=clone(baseline.value);stale.value={}
  return true
 }
 function allowChange(){return (!boardRef.value||boardRef.value.leave())&&discard()}
@@ -144,11 +153,11 @@ async function leave(){
  if(blockRef.value)return await blockRef.value.leave()
  return allowChange()
 }
-defineExpose({leave,dirty:()=>!!(changed.value||blockRef.value?.dirty()||boardRef.value?.dirty)})
+defineExpose({leave,navigate,dirty:()=>!!(changed.value||blockRef.value?.dirty()||boardRef.value?.dirty)})
 watch([()=>plan.value?.id,blocked,tab],()=>{
- if(plan.value||blocked.value)emit("route",plan.value?.id||blocked.value,plan.value?tab.value:"")
+ if(!props.editorOnly&&(plan.value||blocked.value))emit("route",plan.value?.id||blocked.value,plan.value?tab.value:"")
 })
-watch(tab,()=>{notice.value=""})
+watch(tab,()=>{notice.value="";emit("tab",tab.value);if(tab.value!=="Дерево")drawerOpen.value=false})
 function navigate(t:string,id=""){
  if(tab.value!==t&&!allowChange())return false
  cardId.value=id;back.value="";tab.value=t;emit("navigated");window.scrollTo(0,0);return true
@@ -172,6 +181,8 @@ async function leavePlan(){
 const items = computed<Row[]>(() => plan.value?.items || []);
 const get = (id: string) => items.value.find((x) => x.id === id);
 const node = computed(() => get(selected.value));
+function canItem(key:string){if(!can(key))return false;if(!props.haradaClean||has("members:write"))return true;const n=node.value;return !!n&&(n.kind==="activity"?n.assignee_id===props.uid:n.kind==="milestone"?get(n.parent_id)?.assignee_id===props.uid:false)}
+
 const section = (kind: string) =>
   kind === "subgoal" ? "subgoals" : "structure";
 const children = (id?: string) =>
@@ -230,11 +241,11 @@ function focus(id: string, scroll = true, internal=false) {
   withIds.value = [];
   const x = get(id);
   draft.value = x
-    ? { ...x, depends_on: before(id), issue_ids: covered(id) }
+    ? { ...clone(x), depends_on: before(id), issue_ids: covered(id) }
     : {};
-  baseline.value={...draft.value};stale.value={}
-  if (scroll && x)
-    nextTick(() => editor.value?.scrollIntoView({ block: "start" }));
+  baseline.value=clone(draft.value);stale.value={}
+  if(props.haradaClean&&x&&(scroll||props.editorOnly))showDrawer();
+  else if (scroll && x) nextTick(() => editor.value?.scrollIntoView({ block: "start" }));
 }
 async function all(url: string) {
   const rows = [];
@@ -329,7 +340,7 @@ onMounted(() =>
       if(props.initialTab&&tabs.value.includes(props.initialTab)) tab.value=props.initialTab;
       else if(lead.value)tab.value="Обзор плана";
       await load(props.initial);
-      if(props.haradaClean&&props.initialItem&&get(props.initialItem)){focus(props.initialItem,false);tab.value="Дерево"}
+      if(props.haradaClean&&props.initialItem&&get(props.initialItem)){focus(props.initialItem,false);tab.value="Дерево";showDrawer();if(props.initialAdd)add(props.initialAdd,props.initialItem)}
     }
   }),
 );
@@ -404,7 +415,7 @@ function write(suffix: string, method: string, body: Row, source?: Row) {
       modal.value?.showModal();
       return;
     }
-    if (suffix === "/items") selected.value = res.id;
+    if (suffix === "/items") {selected.value = res.id;idea.value=undefined;if(props.haradaClean)showDrawer()}
     const same=source?.id===selected.value&&!!selected.value
     const keys=same?Object.keys(body):[]
     if (suffix === "") await listing();
@@ -425,6 +436,7 @@ function resolve() {
   else write(v.suffix, v.method, body, v.current);
 }
 function show(k: string, val: any): string {
+  if(k==="purchases"&&Array.isArray(val))return val.map(r=>r.name+" — "+rub(r.amount)).join("; ")||"—";
   if (Array.isArray(val))
     return (
       val
@@ -441,6 +453,7 @@ function show(k: string, val: any): string {
 function add(kind: string, parent?: string, slot?: number) {
   if(!discard())return
   nextTick(()=>document.querySelector<HTMLInputElement>('[aria-label="Новый элемент"]')?.focus());
+  if(props.haradaClean)showDrawer();
   idea.value = {
     kind,
     name: "",
@@ -449,10 +462,19 @@ function add(kind: string, parent?: string, slot?: number) {
     ...(kind === "milestone" ? { milestone_type: "intermediate" } : {}),
   };
 }
+const purchaseMode=computed(()=>Array.isArray(draft.value.purchases));
+const purchaseTotal=computed(()=>purchaseMode.value?draft.value.purchases.reduce((n:number,r:Row)=>n+r.amount,0):draft.value.cost_plan||0);
+function kopecks(text:string){const [a,b=""]=text.trim().replace(",",".").split(".");return Number(a)*100+Number((b+"00").slice(0,2))*(a.startsWith("-")?-1:1)}
+function changeMoney(e:Event,k:string,index=-1){const el=e.target as HTMLInputElement;if(!el.checkValidity())return;const n=kopecks(el.value);if(!Number.isSafeInteger(n))return;if(index>=0)draft.value.purchases[index].amount=n;else draft.value[k]=n;}
+function addPurchase(){if(!purchaseMode.value){draft.value.purchases=[{name:"",amount:Math.max(0,draft.value.cost_plan||0)}]}else draft.value.purchases.push({name:"",amount:0})}
 function save(keys: string[], suffix = "", method = "PATCH") {
   const source=stale.value[keys[0]]||baseline.value
   const x=node.value!,body:Row={version:source.version}
-  for (const k of keys) body[k] = draft.value[k] === "" ? null : draft.value[k];
+  for (const k of keys) {
+    if(k==="purchases"&&!purchaseMode.value)continue;
+    body[k] = draft.value[k] === "" ? null : draft.value[k];
+  }
+  if(keys.includes("purchases")&&purchaseMode.value)body.cost_plan=purchaseTotal.value;
   if (suffix === "/coverage") body.milestone_id = x.id;
   write(
     suffix === "/coverage" ? suffix : target() + suffix,
@@ -479,9 +501,9 @@ function remove(x: Row, url: string) {
 }
 </script>
 <template>
-  <div class="planner" :aria-busy="busy">
-    <div v-if="plan||blocked" class="between wrap plan-title"><button class="link" @click="leavePlan" :disabled="busy">← Все планы</button><small v-if="plan">{{plan.status==='archived'?'Архив':'План'}} · {{plan.name}}</small></div>
-    <button v-else @click="emit('close')" class="mobile">← Пространства</button>
+  <div class="planner" :class="{'editor-only':props.editorOnly}" :aria-busy="busy">
+    <div v-if="(plan||blocked)&&!props.editorOnly" class="between wrap plan-title"><button class="link" @click="leavePlan" :disabled="busy">← Все планы</button><small v-if="plan">{{plan.status==='archived'?'Архив':'План'}} · {{plan.name}}</small></div>
+    <button v-else-if="!props.editorOnly" @click="emit('close')" class="mobile">← Пространства</button>
     <p role="alert" v-if="error">{{ error }}</p>
     <span class="saved" aria-live="polite">{{ notice }}</span>
     <section v-if="!plan&&!blocked" class="plan-index"><h1>{{ w.name }}</h1>
@@ -582,7 +604,7 @@ function remove(x: Row, url: string) {
         @revoked="onRevoked"
         @refresh="run(() => load(plan!.id))"
       />
-      <section class="plan-head">
+      <section v-if="!props.editorOnly" class="plan-head">
         
         <h1>{{ plan.goal || plan.name }}</h1>
         <button @click="discussion?.discuss('plan', plan.id, plan.name)">
@@ -613,7 +635,7 @@ function remove(x: Row, url: string) {
           </form>
         </details>
       </section>
-      <div class="warnings">
+      <div v-if="!props.editorOnly" class="warnings">
         <button
           v-for="e in health.conflicts"
           :key="e.predecessor + e.successor"
@@ -647,7 +669,7 @@ function remove(x: Row, url: string) {
           Риски без вех · {{ health.uncovered.length }}
         </button>
       </div>
-      <Teleport to="#projectnav">
+      <Teleport to="#projectnav" v-if="!props.haradaClean">
       <nav aria-label="Разделы плана"><div class="group">Текущий план</div>
       <button v-for="t in tabs" :key="t" class="sidebtn" :class="{active:tab===t}" :aria-pressed="tab===t" @click="navigate(t)"><Ic :n="icons[t]"/>{{t==="Дерево"?(props.haradaClean?"Мероприятия и вехи":"Дерево целей"):t}}</button>
       </nav></Teleport>
@@ -668,17 +690,17 @@ function remove(x: Row, url: string) {
             {{ x.name }}
           </button>
         </nav><button class="link" @click="listMode=!listMode"><Ic :n="listMode?'grid':'list'"/>{{listMode?'Матрица':'Список'}}</button></div>
-        <div v-if="props.haradaClean" class="list">
-          <h2>Задачи проекта</h2>
-          <article class="box" v-for="t in items.filter(x=>x.kind==='task')" :key="t.id">
-            <div class="between"><button class="listing" @click="focus(t.id)">{{t.name}}</button><button v-if="can('structure')" @click="focus(t.id,false);add('activity',t.id)">＋ Мероприятие</button></div>
-            <div v-for="a in children(t.id)" :key="a.id" style="padding-left:20px">
-              <button @click="focus(a.id)">{{a.name}}</button><button v-if="can('structure')" @click="focus(a.id,false);add('milestone',a.id)">＋ Веха</button>
-              <div v-for="m in children(a.id)" :key="m.id" style="padding-left:20px"><button @click="focus(m.id)">{{m.name}}</button></div>
-            </div>
+        <div v-if="props.haradaClean&&!props.editorOnly" class="execution-tree">
+          <div class="tree-heading"><h2>Задачи проекта</h2><button @click="expanded=new Set(items.map(i=>i.id))">Развернуть всё</button><button @click="expanded=new Set()">Свернуть всё</button></div>
+          <article class="execution-branch" v-for="t in items.filter(x=>x.kind==='task')" :key="t.id">
+            <div class="execution-row task"><button class="tree-toggle" :aria-expanded="expanded.has(t.id)" @click="toggle(t.id)"><Ic :n="expanded.has(t.id)?'down':'right'"/></button><button class="tree-name" @click="focus(t.id)"><Ic n="target"/>{{t.name}}</button><span class="tree-count">{{children(t.id).length}} мер.</span><button v-if="can('structure')" class="tree-add" @click="focus(t.id,false);add('activity',t.id)">＋ Мероприятие</button></div>
+            <template v-if="expanded.has(t.id)"><div v-for="a in children(t.id)" :key="a.id">
+              <div class="execution-row activity"><button class="tree-toggle" :aria-expanded="expanded.has(a.id)" @click="toggle(a.id)"><Ic :n="expanded.has(a.id)?'down':'right'"/></button><button class="tree-name" @click="focus(a.id)"><Ic n="check"/>{{a.name}}</button><span class="tree-count">{{a.end||'Без срока'}}</span><button v-if="can('structure')" class="tree-add" @click="focus(a.id,false);add('milestone',a.id)">＋ Веха</button></div>
+              <div v-if="expanded.has(a.id)" v-for="m in children(a.id)" :key="m.id" class="execution-row milestone"><button class="tree-name" @click="focus(m.id)"><span class="diamond"/>{{m.name}}</button><span class="tree-count">{{m.end||'Без срока'}}</span></div>
+            </div></template>
           </article>
         </div>
-        <div v-else :class="listMode?'list':'matrix'">
+        <div v-else-if="!props.haradaClean" :class="listMode?'list':'matrix'">
           <template v-for="{i,x} in grid" :key="i">
           <button v-if="i===-1" :class="listMode?'listing box':'tile center'" @click="focus(currentRoot?.id||'')">
           <span class="row"><span class="symbol"><Ic n="target"/></span><b>{{currentRoot?'Подцель':'Главная цель'}}</b></span>
@@ -691,6 +713,9 @@ function remove(x: Row, url: string) {
           <button v-else-if="!listMode||can(currentRoot?'structure':'subgoals')" :class="listMode?'listing box':'tile empty'" :disabled="!can(currentRoot?'structure':'subgoals')" @click="add(currentRoot?'task':'subgoal',currentRoot?.id,i)">＋ {{currentRoot?'Задача':'Подцель'}} {{i+1}}</button>
           </template>
         </div>
+        <div v-if="props.haradaClean&&drawerOpen&&!props.editorOnly" class="execution-scrim" @click="closeDrawer"></div>
+        <div :class="props.haradaClean&&!props.editorOnly?'execution-drawer':''" v-if="!props.haradaClean||drawerOpen||props.editorOnly" @keydown.esc.stop="props.haradaClean&&closeDrawer()">
+        <div v-if="props.haradaClean&&!props.editorOnly" class="drawer-heading"><div><small>Редактор исполнения</small><h2>{{idea?'Новый элемент':node?.name||'Карточка'}}</h2></div><button class="drawer-close" aria-label="Закрыть редактор" @click="closeDrawer"><Ic n="x"/></button></div>
         <form
           v-if="idea"
           class="panel"
@@ -716,7 +741,7 @@ function remove(x: Row, url: string) {
           <button class="primary" :disabled="busy">Добавить</button
           ><button type="button" @click="idea = undefined">Отмена</button>
         </form>
-        <article :inert="busy" class="box editor" v-if="node" ref="editor"><button class="link" v-if="back" @click="navigate(back)">← Вернуться</button>
+        <article :inert="busy" class="box editor" v-if="node&&(!props.haradaClean||!idea)" ref="editor"><button class="link" v-if="back" @click="navigate(back)">← Вернуться</button>
           <small
             >{{ labels[node.kind] }} · {{ pct(node.progress) }} ·
             {{ labels[node.status] }}</small
@@ -744,7 +769,7 @@ function remove(x: Row, url: string) {
               </button>
             </div>
             <button
-              v-if="can('structure')"
+              v-if="can('structure')&&(node.kind==='task'||canItem('structure'))"
               class="primary"
               @click="add(types[types.indexOf(node.kind) + 1], node.id)"
             >
@@ -753,7 +778,7 @@ function remove(x: Row, url: string) {
               }}
             </button>
           </template>
-          <template v-if="can(section(node.kind))">
+          <template v-if="canItem(section(node.kind))">
             <form
               @submit.prevent="
                 save(
@@ -811,7 +836,7 @@ function remove(x: Row, url: string) {
               ><button>Назначить</button>
             </form>
           </template>
-          <details v-if="can('gantt')">
+          <details :open="props.haradaClean" v-if="canItem('gantt')">
             <summary>Даты и зависимости</summary>
             <form @submit.prevent="save(dates)">
               <label v-for="k in dates" :key="k"
@@ -860,7 +885,7 @@ function remove(x: Row, url: string) {
               ><button>Сдвинуть</button>
             </form>
           </details>
-          <details v-if="can('issues') && node.kind === 'milestone'">
+          <details v-if="canItem('issues') && node.kind === 'milestone'">
             <summary>Покрытие рисков</summary>
             <form @submit.prevent="save(['issue_ids'], '/coverage', 'PUT')">
               <label v-for="i in issues" :key="i.id"
@@ -872,17 +897,18 @@ function remove(x: Row, url: string) {
               ><button>Сохранить покрытие</button>
             </form>
           </details>
-          <details v-if="can('budget')">
+          <details :open="props.haradaClean" v-if="has('budget:read')">
             <summary>Смета элемента</summary>
-            <form @submit.prevent="save(costs)">
-              <label v-for="k in costs.slice(0, 2)" :key="k"
-                >{{ labels[k] }}
-                <input
-                  type="number"
-                  step="1"
-                  required
-                  v-model.number="draft[k]"
-              /></label>
+            <div v-if="!canItem('budget')"><p v-for="(r,i) in (node.purchases||[])" :key="i">{{r.name}} — {{rub(r.amount)}}</p><p>План: {{rub(node.cost_plan)}} · Факт: {{rub(node.cost_fact)}}</p></div>
+            <form v-else @submit.prevent="save(costs)">
+              <template v-if="props.haradaClean">
+                <div v-for="(r,i) in (draft.purchases||[])" :key="i" class="purchase-line"><label>Что покупаем<input v-model.trim="r.name" required maxlength="500" placeholder="Наименование закупки"/></label><label>Стоимость, ₽<input type="number" min="0" max="90071992547409" step="0.01" required :value="r.amount/100" @change="changeMoney($event,'purchases',Number(i))"/></label><button type="button" aria-label="Удалить закупку" @click="draft.purchases.splice(i,1)">×</button></div>
+                <button type="button" class="tree-add" @click="addPurchase">＋ Добавить закупку</button>
+                <label v-if="!purchaseMode&&draft.cost_plan">Ранее внесённая сумма, ₽<input type="number" step="0.01" :value="draft.cost_plan/100" readonly/></label>
+                <div class="purchase-total">Итого план: {{rub(purchaseTotal)}}</div>
+                <label>Факт, ₽<input type="number" step="0.01" required :value="(draft.cost_fact||0)/100" @change="changeMoney($event,'cost_fact')"/></label>
+              </template>
+              <label v-else v-for="k in costs.slice(0,2)" :key="k">{{k==='cost_plan'?'План, коп.':'Факт, коп.'}}<input type="number" step="1" required v-model.number="draft[k]"/></label>
               <select
                 aria-label="Тип затрат"
                 v-model="draft.cost_type"
@@ -934,6 +960,7 @@ function remove(x: Row, url: string) {
             Удалить элемент
           </button>
         </article>
+        </div>
       </template>
       <section v-if="tab === 'Риски'">
         <h2>Реестр рисков</h2>
@@ -1012,7 +1039,7 @@ function remove(x: Row, url: string) {
             <tbody>
               <tr v-for="x in budget.items" :key="x.id">
                 <td>
-                  <button @click="focus(x.id)">{{ x.name }}</button>
+                  <button @click="focus(x.id)">{{ x.name }}</button><small v-for="(r,i) in (x.purchases||[])" :key="i" style="display:block">{{r.name}} · {{rub(r.amount)}}</small>
                 </td>
                 <td>{{ rub(x.planned) }}</td>
                 <td>{{ rub(x.actual) }}</td>
@@ -1028,7 +1055,7 @@ function remove(x: Row, url: string) {
           </table>
         </div>
       </section>
-      <History
+      <History v-if="!props.editorOnly"
         :key="plan.id"
         :api="api"
         :plan="plan"

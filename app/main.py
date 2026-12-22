@@ -229,7 +229,7 @@ def health():
 def ready():
     try:
         with engine.connect() as db:
-            if db.scalar(text("SELECT version_num FROM alembic_version")) == "009":
+            if db.scalar(text("SELECT version_num FROM alembic_version")) == "010":
                 return health()
     except Exception:
         pass

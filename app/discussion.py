@@ -14,7 +14,8 @@ from .orgs import Body, Name, Version
 from .plans import Plan
 from .schema_001 import account, member, uid
 from .schema_003 import attachment, comment, mention
-from .schema_005 import issue, item
+from .schema_005 import issue
+from .schema_010 import item
 
 router = APIRouter(tags=["И3 · Обсуждения"])
 FIELDS = {

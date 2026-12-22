@@ -1,0 +1,4 @@
+Attempt: CHROMIUM_PATH=/usr/bin/chromium python -m pytest tests/test_harada_clean_ui.py -q
+E           [pid=133][err] /usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found
+E             - [pid=133][err] /usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found
+1 warning, 1 error in 1.44s

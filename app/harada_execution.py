@@ -7,8 +7,9 @@ from .assignments import require_unassigned
 from .harada_acl import role_for
 from .schema_001 import member, org, uid, ws
 from .schema_004 import version as snapshot
-from .schema_005 import issue, item, plan
+from .schema_005 import issue, plan
 from .schema_008 import binding, node, task_binding
+from .schema_010 import item
 
 
 def bound_plan(c, project):
@@ -294,6 +295,7 @@ def clear_branch(c, ids):
                 and not r.fact_end
                 and not r.cost_fact
                 and not r.cost_plan
+                and not r.purchases
                 and not r.assignee_id,
                 409,
                 "Есть данные исполнения",

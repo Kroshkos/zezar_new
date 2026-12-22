@@ -15,7 +15,8 @@ from .plans import P, Plan
 from .schema_001 import account, member, uid
 from .schema_003 import activity, attachment, comment, notice
 from .schema_004 import import_job
-from .schema_005 import cover, dep, issue, item, plan
+from .schema_005 import cover, dep, issue, plan
+from .schema_010 import item
 from .versions import Stamp, capture
 
 router = APIRouter(tags=["И4 · Импорт и перенос"])
@@ -164,6 +165,17 @@ def normalized(doc):
         for k, v in [("cost_plan", 0), ("cost_fact", 0), ("cost_type", "one_time")]:
             if k not in raw.model_fields_set:
                 row[k] = v
+        if row.get("purchases") is not None:
+            for entry in row["purchases"]:
+                entry["name"] = entry["name"].strip()
+                check(entry["name"], 422, "Укажите название закупки")
+            total = sum(entry["amount"] for entry in row["purchases"])
+            check(total <= 2**63 - 1, 422)
+            check(
+                "cost_plan" not in raw.model_fields_set or row["cost_plan"] == total,
+                422,
+            )
+            row["cost_plan"] = total
     return s
 
 

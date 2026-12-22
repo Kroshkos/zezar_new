@@ -14,7 +14,8 @@ from .orgs import Name, Version
 from .plans import P
 from .schema_001 import account, uid
 from .schema_004 import version as versions
-from .schema_005 import cover, dep, issue, item, plan
+from .schema_005 import cover, dep, issue, plan
+from .schema_010 import item
 
 router = APIRouter(tags=["И4 · Версии"])
 ITEM_FIELDS = (
@@ -31,6 +32,7 @@ ITEM_FIELDS = (
     "end",
     "fact_start",
     "fact_end",
+    "purchases",
     "cost_plan",
     "cost_fact",
     "cost_type",
@@ -205,6 +207,9 @@ def current_baseline(p):
 
 
 def restore(p, s):
+    s = deepcopy(s)
+    for row in s["items"]:
+        row.setdefault("purchases", None)
     from .harada_acl import clean
 
     if clean():

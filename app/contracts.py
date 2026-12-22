@@ -27,7 +27,13 @@ class PlanEdit(Version):
     goal: str | None = None
 
 
+class Purchase(Body):
+    name: Annotated[str, Field(min_length=1, max_length=500)]
+    amount: Annotated[StrictInt, Field(ge=0, le=2**63 - 1)]
+
+
 class Fields(Body):
+    purchases: Annotated[list[Purchase], Field(max_length=500)] | None = None
     start: Day | None = None
     end: Day | None = None
     fact_start: Day | None = None

@@ -16,7 +16,8 @@ from .domain import COST, DATES, PARENT, amount, followers, graph, health, progr
 from .harada_acl import clean
 from .orgs import Version
 from .schema_001 import account, member, uid
-from .schema_005 import cover, dep, issue, item, plan
+from .schema_005 import cover, dep, issue, plan
+from .schema_010 import item
 
 router = APIRouter(tags=["И2"])
 
@@ -38,6 +39,19 @@ def changes(b):
         "cost_type",
     } & data.keys():
         check(data[field] is not None, 422)
+    if "purchases" in data:
+        check(data["purchases"] is not None, 422, "Передайте список закупок")
+        for row in data["purchases"]:
+            row["name"] = row["name"].strip()
+            check(row["name"], 422, "Укажите наименование закупки")
+        total = sum(row["amount"] for row in data["purchases"])
+        check(total <= 2**63 - 1, 422, "Сумма закупок превышает допустимую")
+        check(
+            "cost_plan" not in data or data["cost_plan"] == total,
+            422,
+            "Плановая сумма равна сумме закупок",
+        )
+        data["cost_plan"] = total
     return data
 
 
@@ -229,6 +243,12 @@ class Plan:
         self.c.log(action, key, plan_id=self.p.id, **meta)
 
     def own_item(self, row):
+        if self.project_member:
+            check(
+                row.kind not in ("task", "subgoal"),
+                403,
+                "Задачи карты редактирует руководитель",
+            )
         if self.project_member and row.kind in ("activity", "milestone"):
             a = row if row.kind == "activity" else self.get(item, row.parent_id)
             check(a.assignee_id == self.c.uid, 403, "Только собственные мероприятия")
@@ -265,6 +285,12 @@ class Plan:
                 )
         if COST.intersection(data):
             self.write("budget")
+            if x.get("purchases") is not None:
+                check(
+                    x["cost_plan"] == sum(r["amount"] for r in x["purchases"]),
+                    422,
+                    "Изменяйте плановую сумму через позиции закупок",
+                )
             repeated = x.get("cost_type") == "recurring"
             check(
                 all(
@@ -406,6 +432,7 @@ def budget(p=P):
         dict(
             id=x.id,
             name=x.name,
+            purchases=x.purchases or [],
             planned=amount(x, "cost_plan"),
             actual=amount(x, "cost_fact"),
         )

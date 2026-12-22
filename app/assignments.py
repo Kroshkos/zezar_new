@@ -1,7 +1,8 @@
 from sqlalchemy import select
 
 from .access import check
-from .schema_005 import issue, item, plan
+from .schema_005 import issue, plan
+from .schema_010 import item
 
 
 def require_unassigned(c, aid, workspace_id=None):

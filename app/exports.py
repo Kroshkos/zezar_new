@@ -14,7 +14,8 @@ from .access import Auth, check, one
 from .domain import amount
 from .plans import P, Plan
 from .schema_001 import account, ws
-from .schema_005 import issue, item, plan
+from .schema_005 import issue, plan
+from .schema_010 import item
 from .versions import capture, redact
 
 router = APIRouter(tags=["И4 · Экспорт и поиск"])
@@ -33,6 +34,10 @@ def document(p):
             row[name] = a.display_name if a else None
     p.c.log("plan.export", p.p.id)
     return s
+
+
+def rubles(n):
+    return f"{n // 100}.{n % 100:02d}"
 
 
 def cell(ws, data):
@@ -108,6 +113,7 @@ def xlsx(docs):
                             "Количество",
                             "Итого план",
                             "Итого факт",
+                            "Позиции закупок (руб.)",
                         ],
                     )
                 cell(
@@ -122,6 +128,10 @@ def xlsx(docs):
                         x["recurrence_count"],
                         amount(x, "cost_plan"),
                         amount(x, "cost_fact"),
+                        "\n".join(
+                            f"{r['name']}: {rubles(r['amount'])}"
+                            for r in (x.get("purchases") or [])
+                        ),
                     ],
                 )
         for x in d["issues"]:
@@ -179,7 +189,7 @@ def pdf(d):
         html += (
             "<h2>Смета (копейки)</h2><table><tr><th>Элемент</th><th>План</th><th>Факт</th></tr>"
             + "".join(
-                f"<tr><td>{e(x['name'])}</td><td>{amount(x, 'cost_plan')}</td><td>{amount(x, 'cost_fact')}</td></tr>"
+                f"<tr><td>{e(x['name'])}<br>{e('; '.join(r['name'] + ' — ' + rubles(r['amount']) + ' руб.' for r in (x.get('purchases') or [])))}</td><td>{amount(x, 'cost_plan')}</td><td>{amount(x, 'cost_fact')}</td></tr>"
                 for x in d["items"]
             )
             + "</table>"

@@ -18,16 +18,9 @@ from .orgs import Name, Version
 from .plans import P, Plan
 from .schema_001 import member, org, uid, ws
 from .schema_003 import attachment, comment
-from .schema_005 import (
-    board_settings,
-    card,
-    item,
-    plan,
-    report,
-    report_file,
-    rework,
-)
+from .schema_005 import board_settings, card, plan, report, report_file, rework
 from .schema_006 import dilts_session
+from .schema_010 import item
 
 router = APIRouter(tags=["И5 · Исполнение"])
 BASE = "/plans/{plan_id}"

@@ -10,7 +10,14 @@ PARENT = {
     "milestone": "activity",
 }
 SCORES = {"done": 100, "in_progress": 50, "blocked": 0, "not_started": 0}
-COST = {"cost_plan", "cost_fact", "cost_type", "recurrence_period", "recurrence_count"}
+COST = {
+    "purchases",
+    "cost_plan",
+    "cost_fact",
+    "cost_type",
+    "recurrence_period",
+    "recurrence_count",
+}
 DATES = {"start", "end", "fact_start", "fact_end"}
 
 

@@ -78,7 +78,7 @@ def browser_login(tmp_path, monkeypatch):
                 page.on("dialog", handle or (lambda dialog: dialog.accept()))
                 page.add_init_script("""
                 new MutationObserver((_,observer)=>{
-                  if(document.querySelector(".workspace")){
+                  if(document.querySelector(".workspace,.harada,nav[aria-label='Основное меню']")){
                     observer.disconnect()
                     requestAnimationFrame(()=>requestAnimationFrame(()=>{
                       window.readyMs=performance.now();document.body.dataset.ready="yes"
