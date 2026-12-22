@@ -261,7 +261,7 @@ def test_upgrade_006_keeps_yandex_session(tmp_path):
     migrate("head")
     with sqlite3.connect(file) as db:
         assert db.execute("SELECT version_num FROM alembic_version").fetchone() == (
-            "007",
+            "009",
         )
         assert db.execute(
             "SELECT yandex_sub,email FROM account WHERE id='y'"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {ref} from "vue";
 type Row={id:string;login:string;display_name:string;version:number;must_change:boolean};
-const props=defineProps<{api:(path:string,method?:string,body?:unknown)=>Promise<any>;orgs:{id:string;name:string;status?:string}[]}>();
+const props=defineProps<{api:(path:string,method?:string,body?:unknown)=>Promise<any>;orgs:{id:string;name:string;status?:string}[];clean?:boolean}>();
 const rows=ref<Row[]>([]), query=ref(""), offset=ref(0), total=ref(0);
 const error=ref(""), notice=ref(""), busy=ref(false), loaded=ref(false);
 const form=ref({tenant_id:"",org_role:"org_member",login:"",display_name:"",password:""});
@@ -17,7 +17,7 @@ function reset(row:Row){run(async()=>{try{await props.api("operator/local-accoun
 <p>Создайте локальный аккаунт для сотрудника без Яндекс ID. При первом входе сотрудник обязан сменить пароль.</p>
 <form class="local-form" @submit.prevent="create">
 <label>Организация <select v-model="form.tenant_id" required><option disabled value="">Выберите организацию</option><option v-for="o in orgs.filter(x=>x.status!=='archived')" :key="o.id" :value="o.id">{{o.name}}</option></select></label>
-<label>Роль <select v-model="form.org_role"><option value="org_member">Участник</option><option value="org_manager">Менеджер организации</option><option value="org_admin">Администратор организации</option></select></label>
+<label v-if="!clean">Роль <select v-model="form.org_role"><option value="org_member">Участник</option><option value="org_manager">Менеджер организации</option><option value="org_admin">Администратор организации</option></select></label>
 <label>Имя сотрудника <input v-model="form.display_name" required maxlength="200" autocomplete="off"/></label>
 <label>Логин <input v-model="form.login" required maxlength="128" autocomplete="off"/></label>
 <label>Временный пароль <input v-model="form.password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"/></label>

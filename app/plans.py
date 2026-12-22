@@ -13,6 +13,7 @@ from . import contracts as dto
 from . import events
 from .access import Auth, Page, check, now, one
 from .domain import COST, DATES, PARENT, amount, followers, graph, health, progress
+from .harada_acl import clean
 from .orgs import Version
 from .schema_001 import account, member, uid
 from .schema_005 import cover, dep, issue, item, plan
@@ -67,7 +68,15 @@ class Plan:
             if blocked_console == "dilts":
                 check(not c.op and not c.s.impersonated, 403)
             else:
-                check(c.role == "org_admin" and not c.s.impersonated, 403)
+                check(
+                    (
+                        "dilts:admin" in c.rights(self.w)
+                        if clean()
+                        else c.role == "org_admin"
+                    )
+                    and not c.s.impersonated,
+                    403,
+                )
             check(p.status == "blocked", 422, "План не заблокирован")
         else:
             check(p.status != "blocked", 423, "План заблокирован")
@@ -75,6 +84,14 @@ class Plan:
         self.date_changes = set()
         self.before_tree = None
         self.money = "budget:read" in self.rights
+        self.project_member = False
+        if clean():
+            from .harada_acl import project_for_workspace, role_for
+
+            b = project_for_workspace(self.db, c.tid, self.w.id)
+            self.project_member = (
+                role_for(self.db, c.tid, c.uid, b.node_id)[0] == "project_member"
+            )
 
     def write(self, key):
         check(
@@ -157,7 +174,14 @@ class Plan:
             events.history(self, t, id, {}, row, "create")
         return row
 
-    def update(self, t, row, version, values, fields=None):
+    def update(self, t, row, version, values, fields=None, mirror=True):
+        if t is item and self.project_member:
+            self.own_item(row)
+            check(
+                "assignee_id" not in values or values["assignee_id"] == self.c.uid,
+                403,
+                "Назначение только на себя",
+            )
         self.verify(row, version, fields or list(values))
         if (
             t is item
@@ -189,6 +213,10 @@ class Plan:
                 {} if deleted else {**row, **values},
                 "delete" if deleted else "update",
             )
+        if clean() and mirror and t is item and row.kind == "task":
+            from .harada_execution import mirror_from_execution
+
+            mirror_from_execution(self, row, values)
         return self.public(dict(row, **values, version=version + 1))
 
     def bump(self, action, key, **meta):
@@ -200,9 +228,18 @@ class Plan:
         events.dispatch(self)
         self.c.log(action, key, plan_id=self.p.id, **meta)
 
+    def own_item(self, row):
+        if self.project_member and row.kind in ("activity", "milestone"):
+            a = row if row.kind == "activity" else self.get(item, row.parent_id)
+            check(a.assignee_id == self.c.uid, 403, "Только собственные мероприятия")
+
     def eligible(self, id):
         if id is None:
             return
+        if clean():
+            from .harada_acl import access
+
+            check("assignable" in access(self.db, self.c.tid, id, self.w.id), 404)
         m = self.c.get(member, workspace_id=self.w.id, account_id=id)
         check(
             m.ws_role != "ws_guest",
@@ -349,6 +386,7 @@ def edit_plan(b: dto.PlanEdit, p=P):
             "Включение Канбана — отдельная операция",
         )
         return activate(p, b.version)
+    check(not clean(), 403, "Название и цель проекта изменяются в карте")
     p.write("goal")
     out = p.update(plan, p.p, b.version, values)
     p.bump("plan.update", p.p.id)
@@ -387,6 +425,11 @@ def budget(p=P):
 
 @router.post("/plans/{plan_id}/items")
 def add(b: dto.NewItem, p=P):
+    check(
+        not clean() or b.kind not in ("subgoal", "task"),
+        403,
+        "Задачи создаются в карте",
+    )
     p.write(section(b.kind))
     data = changes(b)
     p.validate(data)
@@ -406,7 +449,13 @@ def add(b: dto.NewItem, p=P):
         )
     else:
         check(b.slot is None, 422, "Ячейка доступна только для подцели или задачи")
-    p.eligible(b.assignee_id)
+    if p.project_member:
+        if b.kind == "activity":
+            check(not b.assignee_id or b.assignee_id == p.c.uid, 403)
+            data["assignee_id"] = p.c.uid
+        elif b.kind == "milestone":
+            p.own_item(parent)
+    p.eligible(data.get("assignee_id"))
     if p.p.kanban_enabled and b.kind == "activity":
         data["kanban_stage"] = "planned"
     x = p.insert(item, **data)
@@ -610,6 +659,11 @@ def coverage(b: dto.Coverage, p=P):
 def remove_item(item_id: str, b: Version, p=P):
     p.write("members")
     x = p.get(item, item_id)
+    check(
+        not clean() or x.kind not in ("subgoal", "task"),
+        403,
+        "Задачи очищаются в карте",
+    )
     p.verify(x, b.version, ["deleted_at"])
     if p.p.kanban_enabled and x.kind == "activity":
         from .execution import has_history

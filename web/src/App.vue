@@ -6,6 +6,8 @@ const documentOrg=ref<HTMLSelectElement>();
 const menu=ref(false), initialCard=ref("");
 import Operations from "./Operations.vue";
 import LocalAccounts from "./LocalAccounts.vue";
+import Harada from "./Harada.vue";
+const haradaEnabled=ref(false), haradaOpen=ref(false), haradaClean=ref(false), initialItem=ref("");
 import AcceptanceQueue from "./AcceptanceQueue.vue";
 import Bell from "./Bell.vue";
 import Planner from "./Planner.vue";
@@ -49,13 +51,18 @@ function route(pid="",tab="",replace=false){
  }
  current=url
 }
-function enter(space:Space,pid="",tab="",card=""){
+function enter(space:Space,pid="",tab="",card="",item=""){
+ haradaOpen.value=false;initialItem.value=item;
  menu.value=false;initial.value=pid;initialTab.value=tab;initialCard.value=card;opened.value=space
  route(pid,tab)
 }
 function reset(){
  opened.value=undefined;initial.value="";initialTab.value="";initialCard.value="";menu.value=false
 }
+async function openExecution(id:string){
+ await run(async()=>{const link=await api("harada/nodes/"+id+"/execution");const space=await api("workspaces/"+link.workspace_id);enter(space,link.plan_id,link.item_id?"Дерево":"Обзор плана","",link.item_id||"");});
+}
+async function leaveExecution(){await home(true);if(haradaClean.value)haradaOpen.value=true;}
 async function home(force=false){
  if(!force&&!await allowed())return
  reset();route();await run(load)
@@ -83,6 +90,7 @@ type User = {
   impersonating: boolean;
   tenant_id: string | null;
   csrf_token: string;
+  harada_clean?:boolean;
   auth_method?: string;
   password_change_required?: boolean;
 };
@@ -189,10 +197,12 @@ async function all(path: string) {
 }
 async function load() {
   org.value = undefined;
+  haradaEnabled.value=false;haradaOpen.value=false;
   spaces.value = [];
   pending.value = [];
   inviteLink.value = "";
   user.value = await api("me");
+  haradaClean.value=!!user.value?.harada_clean;
   if(user.value?.password_change_required){reset();orgs.value=[];sessions.value=[];return;}
   const invite = location.hash.slice(1) || sessionStorage.getItem("invite");
   if (invite && /^[\w-]+$/.test(invite)) {
@@ -217,6 +227,8 @@ async function load() {
   orgs.value = await all(user.value?.operator ? "operator/orgs" : "orgs");
   if (user.value?.tenant_id) {
     org.value = await api("orgs/current");
+    haradaEnabled.value=(await api("harada/status")).enabled;
+    if(haradaEnabled.value&&!user.value?.operator&&!incoming.has("workspace")){haradaOpen.value=haradaClean.value||(await api("harada/anchors")).items.length>0}
     spaces.value = await all("workspaces");
     if (incoming.has("workspace")) {
       sessionStorage.removeItem("destination");
@@ -306,7 +318,8 @@ onMounted(() => {
 <div class="brand row"><div class="seal"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M5 22C1 7 22-4 35 12l-4 4c-6-10-19-9-24 6zm5 2c1-14 17-17 22-4l-7 1-3 3 6 1-6 10-5-7v-8l-3 4 1 7-8 3z"/></svg></div>ЦЕЗАРЬ</div>
 <button class="space" @click="opened?home():selectOrg()"><Ic n="building"/><span class="col grow"><small>{{org?.name || 'Организация'}}</small><b>{{opened?.name || 'Пространства'}}</b></span><Ic n="down"/></button>
 <div id="projectnav"></div>
-<template v-if="!opened"><div class="group">Пространства</div>
+<button v-if="haradaClean&&!haradaOpen&&haradaEnabled" class="sidebtn" @click="opened?leaveExecution():haradaOpen=true">Карта Харада</button>
+<template v-if="!opened&&!haradaOpen&&!haradaClean"><div class="group">Пространства</div>
 <button class="sidebtn" v-for="space in spaces" :key="space.id" @click="enter(space)"><Ic n="folder"/>{{space.name}}</button>
 <button class="sidebtn" @click="selectOrg"><Ic n="building"/>Выбрать организацию</button></template>
 <div class="foot"><div class="person"><span class="avatar">{{initials(user.display_name)}}</span><span class="col grow"><b>{{user.display_name}}</b><small>{{user.operator?'Оператор':org?.org_role==='org_admin'?'Администратор':org?.org_role==='org_manager'?'Менеджер организации':'Участник'}}</small></span></div>
@@ -365,24 +378,26 @@ onMounted(() => {
       </form>
       <button @click="run(async()=>{await api('auth/logout','POST');goHome()})">Выйти</button>
     </section>
+    <Harada v-else-if="haradaOpen&&haradaEnabled" :api="api" :clean="haradaClean" @close="haradaOpen=false" @execution="openExecution"/>
     <Planner ref="controller" @route="route"
       v-else-if="opened"
-      :workspace="opened" :key="opened.id" :uid="user.id" :org-role="org?.org_role||''" :timezone="org?.timezone||'Europe/Moscow'" :initial-card="initialCard" @navigated="dismissMenu"
+      :workspace="opened" :key="opened.id" :harada-clean="haradaClean" :initial-item="initialItem" :uid="user.id" :org-role="org?.org_role||''" :timezone="org?.timezone||'Europe/Moscow'" :initial-card="initialCard" @navigated="dismissMenu"
       :initial="initial"
       :initial-tab="initialTab"
       :api="api"
       :readonly="user.impersonating"
-      @close="home(true)"
+      @close="leaveExecution()"
     />
     <template v-else>
-      <h1>Пространства</h1>
+      <h1>{{haradaClean?"Управление Цезарем":"Пространства"}}</h1>
+      <button v-if="haradaEnabled" class="primary" @click="haradaOpen=true">Открыть карту Харада</button>
       <div class="home-actions"><Operations
         v-if="admin"
         :key="user.tenant_id || 'platform'"
         :api="api"
         :operator="user.operator"
       />
-      <AcceptanceQueue v-if="org?.org_role==='org_admin'" :api="api" @open="(wid,pid,card)=>{const space=spaces.find(x=>x.id===wid);if(space)enter(space,pid,'Канбан',card)}"/>
+      <AcceptanceQueue v-if="org?.org_role==='org_admin'||(haradaClean&&spaces.some(w=>w.permissions.includes('accept')))" :api="api" @open="(wid,pid,card)=>{const space=spaces.find(x=>x.id===wid);if(space)enter(space,pid,'Канбан',card)}"/>
       <div class="row wrap" v-if="admin && org">
         <a href="/api/v1/orgs/current/export" download
           >Экспорт организации JSON</a
@@ -406,7 +421,7 @@ onMounted(() => {
           </option>
         </select></label
       >
-      <LocalAccounts v-if="user.operator" :api="api" :orgs="orgs"/>
+      <LocalAccounts v-if="user.operator" :api="api" :orgs="orgs" :clean="haradaClean"/>
       <details v-if="user.operator">
         <summary>Новая организация</summary>
         <form @submit.prevent="mutate('operator/orgs', { name: company })">
@@ -469,7 +484,7 @@ onMounted(() => {
         </details>
         <form
           v-if="
-            (admin || org.org_role === 'org_manager') && !user.impersonating
+            !haradaClean && (admin || org.org_role === 'org_manager') && !user.impersonating
           "
           @submit.prevent="mutate('workspaces', { name, type: kind })"
         >
@@ -486,29 +501,29 @@ onMounted(() => {
           </select>
           <button class="primary">Создать пространство</button>
         </form>
-        <p v-if="!spaces.length">
+        <p v-if="!haradaClean&&!spaces.length">
           В этой организации пока нет доступных пространств.
         </p>
         <p v-if="inviteLink" role="status">
           Одноразовая ссылка <code>{{ inviteLink }}</code>
         </p>
-        <div class="spacegrid"><article class="box workspace" v-for="w in spaces" :key="w.id">
+        <div v-if="!haradaClean" class="spacegrid"><article class="box workspace" v-for="w in spaces" :key="w.id">
           <span class="symbol"><Ic n="folder"/></span><small
             >{{ types[w.type] }} ·
             {{ w.status === "active" ? "Активно" : "В архиве" }}</small
           >
           <h2>{{ w.name }}</h2>
-          <button class="primary" @click="enter(w)">Открыть планы</button>
+          <button v-if="!haradaClean" class="primary" @click="enter(w)">Открыть планы</button>
           <template v-if="!user.impersonating">
             <button
-              v-if="admin"
+              v-if="admin&&!haradaClean"
               @click="archiveSpace(w)"
             >
               {{ w.status === "active" ? "В архив" : "Восстановить" }}
             </button>
             <details
               v-if="
-                w.permissions.includes('members:write') &&
+                !haradaClean && w.permissions.includes('members:write') &&
                 (admin || w.type === 'sandbox')
               "
             >

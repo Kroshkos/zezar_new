@@ -30,6 +30,8 @@ const props = defineProps<{
   initial?: string;
   initialTab?: string;
   initialCard?: string;
+  haradaClean?:boolean;
+  initialItem?:string;
   uid:string;
   orgRole:string;
   timezone:string;
@@ -327,6 +329,7 @@ onMounted(() =>
       if(props.initialTab&&tabs.value.includes(props.initialTab)) tab.value=props.initialTab;
       else if(lead.value)tab.value="Обзор плана";
       await load(props.initial);
+      if(props.haradaClean&&props.initialItem&&get(props.initialItem)){focus(props.initialItem,false);tab.value="Дерево"}
     }
   }),
 );
@@ -484,7 +487,7 @@ function remove(x: Row, url: string) {
     <section v-if="!plan&&!blocked" class="plan-index"><h1>{{ w.name }}</h1>
     <div class="between wrap"><h2>Планы</h2><small>{{plans.length}} · {{w.type==='team'?'Команда':w.type==='project'?'Проект':'Песочница'}}</small></div>
     <form
-      v-if="can('members') && (w.type === 'team' || !plans.length)"
+      v-if="!props.haradaClean&&can('members') && (w.type === 'team' || !plans.length)"
       @submit.prevent="create"
     >
       <input
@@ -533,7 +536,7 @@ function remove(x: Row, url: string) {
     >
       {{ f.name }}
     </button>
-    <label v-if="can('members')" class="import-file">Импорт JSON v2
+    <label v-if="!props.haradaClean&&can('members')" class="import-file">Импорт JSON v2
       <input type="file" accept=".json,application/json" @change="importFile"/>
     </label>
     <a v-if="has('export')" :href="'/api/v1/' + root + '/export'" download
@@ -590,7 +593,7 @@ function remove(x: Row, url: string) {
         >
           Цель · {{ discussion?.marker("plan", plan.id, "goal") || 0 }}</button
         >
-        <details v-if="can('goal')">
+        <details v-if="!props.haradaClean&&can('goal')">
           <summary>Изменить цель</summary>
           <form
             @submit.prevent="
@@ -646,7 +649,7 @@ function remove(x: Row, url: string) {
       </div>
       <Teleport to="#projectnav">
       <nav aria-label="Разделы плана"><div class="group">Текущий план</div>
-      <button v-for="t in tabs" :key="t" class="sidebtn" :class="{active:tab===t}" :aria-pressed="tab===t" @click="navigate(t)"><Ic :n="icons[t]"/>{{t==="Дерево"?"Дерево целей":t}}</button>
+      <button v-for="t in tabs" :key="t" class="sidebtn" :class="{active:tab===t}" :aria-pressed="tab===t" @click="navigate(t)"><Ic :n="icons[t]"/>{{t==="Дерево"?(props.haradaClean?"Мероприятия и вехи":"Дерево целей"):t}}</button>
       </nav></Teleport>
       <Overview v-if="tab==='Обзор плана'&&lead" :plan="plan" :issues="issues" :members="members" :health="health" :role="lead" :timezone="timezone" @refresh="run(()=>load(plan!.id))" @item="focus" @risk="openIssue" @card="navigate('Канбан',$event)" @board="navigate('Канбан')"/>
       <PlanViews v-if="tab==='Задачи и проблемы'||tab==='Диаграмма Ганта'" :tab="tab" :plan="plan" :issues="issues" :health="health" :uid="uid" :editable="can('issues')" :create="can('structure')" :busy="busy" @item="focus" @risk="openIssue" @risks="navigate('Риски')" @coverage="toggleCoverage" @add="(id:string)=>{back=tab;focus(id,false);add('milestone',id)}"/>
@@ -658,14 +661,24 @@ function remove(x: Row, url: string) {
       <button class="box listing" v-for="x in items.filter(x=>x.kind==='activity'&&x.assignee_id===uid)" :key="x.id" @click="plan!.kanban_enabled?navigate('Канбан',x.id):focus(x.id)">{{x.name}} · {{labels[x.status]}} · {{x.end||'Без срока'}}</button></section>
       <Board ref="boardRef" :initial-card="cardId" v-if="tab === 'Канбан'" :key="plan.id" :api="api" :plan="plan" :members="members" :readonly="props.readonly||w.status!=='active'" :manager="can('members')" @reload="run(()=>load(plan!.id))" @blocked="freeze" @revoked="emit('close')"/>
       <template v-if="tab === 'Дерево'">
-        <div class="between wrap tree-tools"><nav class="crumbs">
+        <div v-if="!props.haradaClean" class="between wrap tree-tools"><nav class="crumbs">
           <button v-if="back" class="link" @click="navigate(back)">← {{back}}</button>
           <button @click="focus('')">Цель</button
           ><button v-for="x in crumbs" :key="x.id" @click="focus(x.id)">
             {{ x.name }}
           </button>
         </nav><button class="link" @click="listMode=!listMode"><Ic :n="listMode?'grid':'list'"/>{{listMode?'Матрица':'Список'}}</button></div>
-        <div :class="listMode?'list':'matrix'">
+        <div v-if="props.haradaClean" class="list">
+          <h2>Задачи проекта</h2>
+          <article class="box" v-for="t in items.filter(x=>x.kind==='task')" :key="t.id">
+            <div class="between"><button class="listing" @click="focus(t.id)">{{t.name}}</button><button v-if="can('structure')" @click="focus(t.id,false);add('activity',t.id)">＋ Мероприятие</button></div>
+            <div v-for="a in children(t.id)" :key="a.id" style="padding-left:20px">
+              <button @click="focus(a.id)">{{a.name}}</button><button v-if="can('structure')" @click="focus(a.id,false);add('milestone',a.id)">＋ Веха</button>
+              <div v-for="m in children(a.id)" :key="m.id" style="padding-left:20px"><button @click="focus(m.id)">{{m.name}}</button></div>
+            </div>
+          </article>
+        </div>
+        <div v-else :class="listMode?'list':'matrix'">
           <template v-for="{i,x} in grid" :key="i">
           <button v-if="i===-1" :class="listMode?'listing box':'tile center'" @click="focus(currentRoot?.id||'')">
           <span class="row"><span class="symbol"><Ic n="target"/></span><b>{{currentRoot?'Подцель':'Главная цель'}}</b></span>
@@ -915,7 +928,7 @@ function remove(x: Row, url: string) {
             </button>
           </nav></details>
           <button
-            v-if="can('members') && !children(selected).length && !(plan.kanban_enabled && node.kind==='activity' && node.kanban_stage!=='planned')"
+            v-if="(!props.haradaClean||!node||!['subgoal','task'].includes(node.kind))&&can('members') && !children(selected).length && !(plan.kanban_enabled && node.kind==='activity' && node.kanban_stage!=='planned')"
             @click="remove(node, target())"
           >
             Удалить элемент

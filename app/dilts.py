@@ -13,6 +13,7 @@ from . import events
 from .access import Auth, check, now, one, record, transaction
 from .dilts_core import LEVELS, anonymous_entries, seed_roster
 from .execution import admins, current_session, dilts_enabled
+from .harada_acl import approvers, clean
 from .orgs import Body, Version
 from .plans import Plan
 from .schema_001 import account, org, tenant, uid, ws
@@ -86,7 +87,7 @@ def personal(p, s):
 
 
 def admin(p):
-    check(p.c.role == "org_admin", 403)
+    check("dilts:admin" in p.rights if clean() else p.c.role == "org_admin", 403)
 
 
 def version(row, b, s):
@@ -160,7 +161,11 @@ def own_view(p, s, r):
 @router.get(BASE + "/dilts")
 def progress(plan_id: str, c=Auth):
     p, s = load(plan_id, c)
-    check(c.role == "org_admin" or "dilts:completion" in p.rights, 403)
+    check(
+        (("dilts:admin" in p.rights) if clean() else c.role == "org_admin")
+        or "dilts:completion" in p.rights,
+        403,
+    )
     result = []
     for r in rows(p.db, c.tid, s.id):
         a = one(p.db, account, id=r.account_id)
@@ -170,7 +175,7 @@ def progress(plan_id: str, c=Auth):
             submitted=r.submitted_at is not None,
             excluded=r.excluded,
         )
-        if c.role == "org_admin":
+        if "dilts:admin" in p.rights if clean() else c.role == "org_admin":
             entry["exclude_reason"] = r.exclude_reason
             entry["accessible"] = bool(events.rights(p.db, c.tid, r.account_id, p.w.id))
         result.append(entry)
@@ -390,13 +395,17 @@ def reminders(at=None):
             values = {}
             if at >= s.deadline_at:
                 if s.escalated_deadline != s.deadline_at:
-                    recipients = db.scalars(
-                        select(org.c.account_id).where(
-                            org.c.tenant_id == tid,
-                            org.c.org_role == "org_admin",
-                            org.c.status == "active",
-                        )
-                    ).all()
+                    recipients = (
+                        approvers(db, tid, p.workspace_id)
+                        if clean()
+                        else db.scalars(
+                            select(org.c.account_id).where(
+                                org.c.tenant_id == tid,
+                                org.c.org_role == "org_admin",
+                                org.c.status == "active",
+                            )
+                        ).all()
+                    )
                     notify(
                         db,
                         tid,

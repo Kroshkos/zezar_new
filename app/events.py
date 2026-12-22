@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from .access import now, one
 from .domain import COST, followers, graph, progress
+from .harada_acl import clean as clean_mode
 from .rights import calculator
 from .schema_001 import account, member, org, ws
 from .schema_003 import activity, notice, preferences
@@ -26,6 +27,10 @@ def settings(db, tid, aid):
 
 
 def rights(db, tid, aid, wid):
+    from .harada_acl import access, clean
+
+    if clean() and wid:
+        return access(db, tid, aid, wid)
     a = one(db, account, id=aid)
     if not a or a.status != "active":
         return set()
@@ -74,6 +79,8 @@ def visible(db, n):
             if not s:
                 return False
             if n.event_type in {"dilts_submitted", "dilts_deadline_missed"}:
+                if clean_mode():
+                    return "dilts:admin" in r
                 return bool(
                     one(
                         db,

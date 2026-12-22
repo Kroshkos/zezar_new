@@ -95,7 +95,7 @@ item = entity(
     C("recurrence_period", S),
     C("recurrence_count", I),
     CheckConstraint(
-        "(kind IN ('subgoal','task') AND slot IS NOT NULL AND slot BETWEEN 0 AND 7) OR (kind IN ('activity','milestone') AND slot IS NULL)"
+        "(kind IN ('subgoal','task') AND slot IS NOT NULL AND slot >= 0) OR (kind IN ('activity','milestone') AND slot IS NULL)"
     ),
     CheckConstraint("(parent_id IS NULL) = (kind='subgoal')"),
     CheckConstraint(

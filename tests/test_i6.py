@@ -388,7 +388,7 @@ def test_migration_005_blocked(client, tmp_path, monkeypatch):
     migrate("head")
     with closing(sqlite3.connect(old)) as db:
         assert db.execute("SELECT version_num FROM alembic_version").fetchone() == (
-            "007",
+            "009",
         )
         assert db.execute(
             "SELECT deadline_at-created_at FROM dilts_session WHERE id=?", (sid,)

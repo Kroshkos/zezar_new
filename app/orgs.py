@@ -179,6 +179,10 @@ def accounts(q: str, c=Auth, page=Page):
 
 
 def activate(c, aid, role):
+    from .harada_acl import clean
+
+    if clean():
+        role = "org_member"
     check(c.company.status == "active", 403, "Организация в архиве")
     a = one(c.db, account, id=aid)
     check(a and a.status != "anonymized" and not a.operator, 404)
@@ -207,7 +211,11 @@ def start(id: str, c=Auth):
     c.platform()
     check(one(c.db, org, tenant_id=c.tid, account_id=id, status="active"), 404)
     cred = one(c.db, credential, id=id)
-    check(not cred or not cred.must_change, 403, "Пользователь должен сменить временный пароль")
+    check(
+        not cred or not cred.must_change,
+        403,
+        "Пользователь должен сменить временный пароль",
+    )
     c.db.execute(session.update().where(session.c.id == c.s.id).values(impersonated=id))
     c.log("impersonate.start", id)
     return {"id": id}
@@ -276,6 +284,21 @@ def remove(id: str, b: Version, c=Auth):
     check(c.op or m.org_role != "org_admin")
     require_unassigned(c, id)
     out = c.update(org, m, b.version, status="removed")
+    from .harada_acl import clean
+
+    if clean():
+        from .access import now
+        from .schema_008 import grant
+
+        c.db.execute(
+            grant.update()
+            .where(
+                grant.c.tenant_id == c.tid,
+                grant.c.account_id == id,
+                grant.c.revoked_at.is_(None),
+            )
+            .values(revoked_at=now(), version=grant.c.version + 1)
+        )
     c.db.execute(
         member.delete().where(member.c.tenant_id == c.tid, member.c.account_id == id)
     )

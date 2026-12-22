@@ -11,6 +11,7 @@ os.environ.pop("TELEGRAM_BOT_TOKEN", None)
 tmp = tempfile.TemporaryDirectory()
 os.environ.update(
     DATA_DIR=tmp.name,
+    CAESAR_HARADA_ONLY="false",
     BACKUP_WORKER="false",
     KANBAN_WORKER="false",
     DILTS_WORKER="false",

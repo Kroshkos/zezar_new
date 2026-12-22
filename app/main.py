@@ -23,6 +23,7 @@ from . import (
     execution,
     exports,
     files,
+    harada,
     inbox,
     live,
     ops,
@@ -43,6 +44,17 @@ if not os.getenv("SESSION_SECRET"):
 
 @asynccontextmanager
 async def lifespan(app):
+    from .harada_acl import clean
+
+    if clean():
+        with engine.connect() as db:
+            if (
+                db.scalar(
+                    text("SELECT name FROM deployment_edition WHERE id='edition'")
+                )
+                != "harada-clean"
+            ):
+                raise RuntimeError("Нужен чистый том Цезаря Харада")
     # Bound simultaneous SQLite requests before they occupy worker threads or connections.
     # Defer excess requests asynchronously; retain a separate slot for writers.
     app.state.read_slots = asyncio.Semaphore(2)
@@ -183,6 +195,7 @@ async def headers(r: Request, next_call):
 for module in (
     auth,
     passwords,
+    harada,
     orgs,
     spaces,
     plans,
@@ -216,7 +229,7 @@ def health():
 def ready():
     try:
         with engine.connect() as db:
-            if db.scalar(text("SELECT version_num FROM alembic_version")) == "007":
+            if db.scalar(text("SELECT version_num FROM alembic_version")) == "009":
                 return health()
     except Exception:
         pass
@@ -258,7 +271,10 @@ def schema():
                 elif path == "/api/v1/auth/password/login":
                     authz = {"loginCsrf": [], "csrf": []}
                 op["security"] = [authz] if authz else []
-                if path in ("/api/v1/auth/password/login", "/api/v1/auth/password/change"):
+                if path in (
+                    "/api/v1/auth/password/login",
+                    "/api/v1/auth/password/change",
+                ):
                     op["responses"]["429"] = {"description": "Слишком много попыток"}
                 for code, desc in [
                     ("401", "Требуется вход"),

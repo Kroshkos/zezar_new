@@ -182,7 +182,10 @@ def callback(r: Request, state: str, code: str):
 
 @router.get("/me")
 def me(c=Auth):
+    from .harada_acl import clean
+
     return dict(
+        harada_clean=clean(),
         id=c.uid,
         display_name=c.user.display_name,
         email=c.user.email,

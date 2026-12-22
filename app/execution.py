@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from . import events
 from .access import Auth, Page, check, now, one
 from .discussion import file_info
+from .harada_acl import approvers, clean
 from .kanban_rules import STAGES, automatic, next_tick, shift_dates, stage_values
 from .orgs import Name, Version
 from .plans import P, Plan
@@ -90,10 +91,12 @@ def executor(p, row):
 
 
 def admin(p):
-    check(p.c.role == "org_admin")
+    check("accept" in p.rights if clean() else p.c.role == "org_admin")
 
 
 def admins(p):
+    if clean():
+        return approvers(p.db, p.c.tid, p.w.id)
     return p.db.scalars(
         select(org.c.account_id).where(
             org.c.tenant_id == p.c.tid,
@@ -241,7 +244,8 @@ def board(p=P):
                 and not p.c.s.impersonated
             )
             row["can_accept"] = bool(
-                p.c.role == "org_admin"
+                ("accept" in p.rights if clean() else p.c.role == "org_admin")
+                and (not clean() or x.assignee_id != p.c.uid)
                 and p.w.status == "active"
                 and p.p.status == "active"
                 and not p.c.s.impersonated
@@ -419,7 +423,8 @@ def submit(item_id: str, b: Submit, p=P):
 @router.get("/acceptance/queue")
 def queue(c=Auth, page=Page):
     c.scope()
-    check(c.role == "org_admin")
+    if not clean():
+        check(c.role == "org_admin")
     i = item.c
     q = (
         select(
@@ -450,6 +455,14 @@ def queue(c=Auth, page=Page):
         )
         .order_by(i.id)
     )
+    if clean():
+        ids = [
+            w.id
+            for w in c.db.execute(c.query(ws)).mappings()
+            if "accept" in c.rights(w)
+        ]
+        check(ids, 403)
+        q = q.where(plan.c.workspace_id.in_(ids), i.assignee_id != c.uid)
     return page(c.db, q)
 
 
@@ -457,6 +470,11 @@ def queue(c=Auth, page=Page):
 def accept(item_id: str, b: Version, p=P):
     row = activity_card(p, item_id, True)
     admin(p)
+    check(
+        not clean() or row.assignee_id != p.c.uid,
+        403,
+        "Собственный отчёт не принимается",
+    )
     p.verify(row, b.version, ["kanban_stage"])
     check(row.kanban_stage == "acceptance", 422, "Карточка не на приёмке")
     result = apply_stage(p, row, "done", rework_flag=False, overdue=False)
@@ -512,6 +530,11 @@ def block_session(p, row):
 def reject(item_id: str, b: Reject, p=P):
     row = activity_card(p, item_id, True)
     admin(p)
+    check(
+        not clean() or row.assignee_id != p.c.uid,
+        403,
+        "Собственный отчёт не принимается",
+    )
     p.verify(row, b.version, ["kanban_stage"])
     check(row.kanban_stage == "acceptance", 422, "Карточка не на приёмке")
     blocked = row.rework_count >= 1

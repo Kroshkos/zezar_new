@@ -205,6 +205,27 @@ def current_baseline(p):
 
 
 def restore(p, s):
+    from .harada_acl import clean
+
+    if clean():
+        # A snapshot must never create, delete or rename map-bound entities.
+        live = p.nodes()
+        fields = ("id", "kind", "name", "parent_id", "slot", "start", "end")
+        current = {
+            r.id: tuple(r[k] for k in fields)
+            for r in live.values()
+            if r.kind in ("subgoal", "task")
+        }
+        target = {
+            r["id"]: tuple(r[k] for k in fields)
+            for r in s["items"]
+            if r["kind"] in ("subgoal", "task")
+        }
+        check(
+            current == target and s["plan"] == {"name": p.p.name, "goal": p.p.goal},
+            409,
+            "Откат затрагивает карту; сначала согласуйте её изменение",
+        )
     # Every referenced participant must still be eligible in this workspace.
     for row in s["items"]:
         p.eligible(row["assignee_id"])

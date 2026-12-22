@@ -1,5 +1,6 @@
 """§10 D59, D69 and §2.1 / §3.3 D23, D30. Real Vite build over HTTPS."""
 
+import os
 import socket
 import subprocess
 import threading
@@ -61,7 +62,9 @@ def browser_login(tmp_path, monkeypatch):
                 break
             time.sleep(0.03)
         with sync_playwright() as pw:
-            browser = pw.chromium.launch()
+            browser = pw.chromium.launch(
+                executable_path=os.getenv("CHROMIUM_PATH") or None
+            )
 
             def login(name, fallback=False, *, start=False, handle=None):
                 ctx = browser.new_context(

@@ -9,6 +9,7 @@ from threading import Condition
 from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy import func, select
 
+from . import harada_acl
 from .db import engine
 from .rights import calculator
 from .schema_001 import account, audit, invite, member, org, session, tenant, ws
@@ -194,6 +195,34 @@ class Context:
         r.state.tid = self.tid
         self.route = r.scope["route"].path
         self.calc = calculator()
+        if harada_acl.clean() and r.method not in ("GET", "HEAD", "OPTIONS"):
+            legacy = (
+                "/api/v1/workspaces",
+                "/api/v1/workspaces/{id}/plans",
+                "/api/v1/workspaces/{id}/members",
+                "/api/v1/workspaces/{id}/members/{acc}",
+                "/api/v1/workspaces/{id}/archive",
+                "/api/v1/workspaces/{id}/restore",
+                "/api/v1/workspaces/{id}",
+                "/api/v1/import",
+                "/api/v1/import/{id}/resolve",
+                "/api/v1/plans/{plan_id}/copy",
+                "/api/v1/plans/{plan_id}/move",
+                "/api/v1/operator/impersonate/{id}",
+            )
+            check(
+                r.url.path != "/api/v1/workspaces"
+                and self.route not in legacy
+                and "/api/v1" + self.route not in legacy,
+                403,
+                "В новой версии управляйте проектами и ролями через карту",
+            )
+            check(
+                not r.url.path.startswith("/api/v1/invites"),
+                403,
+                "Назначение через карту",
+            )
+
         if not getattr(r.state, "readonly_tx", False):
             db.execute(
                 session.update()
@@ -254,6 +283,8 @@ class Context:
             )
         )
         self.role = self.link["org_role"]
+        if harada_acl.clean() and not self.op:
+            self.role = "org_member"
         if admin:
             check(self.role in ("org_admin", "operator"))
         return self.company
@@ -269,6 +300,8 @@ class Context:
         return row
 
     def rights(self, w):
+        if harada_acl.clean():
+            return harada_acl.access(self.db, self.tid, self.uid, w.id)
         g = one(
             self.db, member, tenant_id=self.tid, workspace_id=w.id, account_id=self.uid
         )

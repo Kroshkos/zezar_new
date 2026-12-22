@@ -56,6 +56,15 @@ class Invitation(Body):
 def spaces(c=Auth, page=Page):
     c.scope()
     q = c.query(ws)
+    from .harada_acl import clean
+
+    if clean():
+        ids = [r.id for r in c.db.execute(q).mappings() if c.rights(r)]
+        return page(
+            c.db,
+            q.where(ws.c.id.in_(ids)),
+            lambda w: dict(w, permissions=sorted(c.rights(w))),
+        )
     if c.role not in ("operator", "org_admin"):
         m = member.c
         q = q.join(
